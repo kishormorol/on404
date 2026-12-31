@@ -3,6 +3,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/kishormorol/on404/actions/workflows/ci.yml"><img src="https://github.com/kishormorol/on404/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.18%20%7C%20bun-10b981?style=flat-square" alt="Node 22.18+ or Bun" />
   <img src="https://img.shields.io/badge/deps-2%20(hono)-f59e0b?style=flat-square" alt="2 runtime dependencies" />
   <img src="https://img.shields.io/badge/local--ai-Ollama%20%7C%20oMLX%20%7C%20Zero--LLM-a855f7?style=flat-square" alt="Local AI First" />
@@ -22,12 +23,22 @@ Start an empty HTTP server with **0 routes, 0 schemas, and 0 lines of backend co
 
 ---
 
+## Live Demo
+
+<p align="center">
+  <img src="docs/demo.gif" alt="on404 live demo — 404 compilation, 0.3ms native hits, SSE streaming, self-healing /pay, multipart uploads, Mission Control, and API Explorer" width="100%" />
+</p>
+
+> Cold `GET /api/invoices` compiles in ~19ms → subsequent hits execute natively in **0.2–0.5ms (0 tokens)** → `POST /api/invoices/7/pay` auto-heals → `POST /api/uploads` stores binary files → inspect/lock/edit live in `/_404`. ([Download crisp 1280p MP4](docs/demo.mp4))
+
+---
+
 ## Quick Start (10-Second Interactive Demo)
 
 Try it immediately with the bundled **Invoice Studio** app—works out of the box with **zero API keys** (auto-detects local Ollama / oMLX / LM Studio, cloud API keys, or falls back to the built-in zero-LLM Frontend X-Ray compiler):
 
 ```bash
-git clone https://github.com/<your-handle>/on404
+git clone https://github.com/kishormorol/on404
 cd on404
 npm install
 npm run demo

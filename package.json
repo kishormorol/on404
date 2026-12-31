@@ -4,10 +4,19 @@
   "description": "The zero-code dev backend that compiles real Hono + SQLite routes on every 404 — with live SSE, multipart uploads, zero-LLM hot path (<1ms), and standalone eject to Hono/FastAPI + SQLite/Postgres.",
   "type": "module",
   "license": "MIT",
+  "author": "Md. Kishor Morol <kishoremorol@gmail.com>",
+  "homepage": "https://github.com/kishormorol/on404#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kishormorol/on404.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kishormorol/on404/issues"
+  },
   "files": [
     "bin/",
     "src/",
-    "docs/",
+    "docs/banner.svg",
     "examples/",
     "README.md",
     "LICENSE"

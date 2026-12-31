@@ -9,7 +9,7 @@ Everything ready to copy-paste when you publish `on404`.
 ```bash
 cd /Users/kishormorol/on404
 
-# 1. Create public GitHub repo & push (replace <your-handle> in README.md first)
+# 1. Create public GitHub repo & push
 gh repo create on404 --public --source=. --remote=origin --push \
   --description "The zero-code dev backend that compiles real Hono + SQLite routes on every 404 — runs natively in <1ms, ejects to Hono/FastAPI + SQLite/Postgres."
 
@@ -30,7 +30,7 @@ Use clean dark mode, 16:9 (1920×1080), 60fps, **no intro, no talking head, fast
 - **0:03–0:07:** Browser reloads → banner flashes amber **`COMPILED`** → VS Code explorer on left shows `.on404/routes/invoices.ts` + `dev.db` **physically materialize** → Invoice table populates with 6 realistic invoices matching `src/types.ts`.
 - **0:07–0:11:** Click **Reload** & **Create Invoice** → banner flips emerald **`NATIVE · 0 TOKENS (0.4ms)`**! Click **Mark Paid** (`POST /api/invoices/1/pay`) → banner flashes violet **`HEALED`**, then **`NATIVE`** on next click!
 - **0:11–0:15:** Upload a receipt PNG (`POST /api/uploads`) + flip to **`/_404` Mission Control** showing live SSE feed, generated TypeScript code, `🔒 Lock` button, and SQLite rows.
-- **0:15–0:20:** Terminal runs `npx on404 eject ./server --target hono-postgres` and `--target fastapi-sqlite` → end card: **`github.com/<you>/on404` — Zero AI left in production.**
+- **0:15–0:20:** Terminal runs `npx on404 eject ./server --target hono-postgres` and `--target fastapi-sqlite` → end card: **`github.com/kishormorol/on404` — Zero AI left in production.**
 
 Export as both `demo.mp4` (for X/LinkedIn) and a crisp <5MB `demo.gif` (embed right below the hero banner in `README.md`!).
 
@@ -52,7 +52,7 @@ Export as both `demo.mp4` (for X/LinkedIn) and a crisp <5MB `demo.gif` (embed ri
 >
 > Works 100% offline with Ollama / oMLX (or zero-LLM mode), includes live SSE streams + multipart uploads + JWT auth, and `on404 eject` exports clean standalone Hono or FastAPI (SQLite/Postgres) with zero AI left behind.
 >
-> Open source (MIT): `github.com/<you>/on404`
+> Open source (MIT): `github.com/kishormorol/on404`
 
 ---
 
