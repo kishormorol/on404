@@ -197,10 +197,14 @@ describe('realtime SSE streaming & multipart object storage', () => {
     }
   });
 
-  test('LocalObjectStorage enforces max size and rejects unsafe IDs', () => {
+  test('LocalObjectStorage works in :memory:, enforces max size, and rejects unsafe IDs', () => {
     const db = new On404Database(':memory:');
     const storage = new LocalObjectStorage(':memory:', db, 16);
     try {
+      const stored = storage.put({ data: new Uint8Array([1, 2, 3, 4]), filename: 'ok.bin' });
+      const fetched = storage.get(stored.id);
+      assert.ok(fetched);
+      assert.deepEqual(fetched.data, new Uint8Array([1, 2, 3, 4]));
       assert.throws(
         () => storage.put({ data: new Uint8Array(32), filename: 'big.bin' }),
         /exceeds maximum size/,

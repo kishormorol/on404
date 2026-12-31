@@ -36,24 +36,22 @@ function sanitizeBucket(bucket?: string): string {
 
 export class LocalObjectStorage {
   private readonly blobsDir: string;
+  private readonly isMemory: boolean;
   private readonly db: On404Database;
   private readonly maxBytes: number;
 
   constructor(rootDir: string, db: On404Database, maxBytes = DEFAULT_MAX_BYTES) {
-    this.blobsDir = path.join(rootDir, 'blobs');
+    this.isMemory = rootDir === ':memory:';
+    this.blobsDir = this.isMemory ? ':memory:' : path.join(rootDir, 'blobs');
     this.db = db;
     this.maxBytes = maxBytes;
-    if (rootDir !== ':memory:') {
+    if (!this.isMemory) {
       fs.mkdirSync(this.blobsDir, { recursive: true });
     }
     this.ensureTable();
   }
 
   private readonly memBlobs = new Map<string, Uint8Array>();
-
-  private get isMemory(): boolean {
-    return this.blobsDir.startsWith(':memory:');
-  }
 
   private ensureTable(): void {
     this.db.exec(`
