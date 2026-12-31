@@ -14,25 +14,36 @@
   <meta name="twitter:title" content="on404 — The backend that doesn't exist until you call it" />
   <meta name="twitter:description" content="Zero-code JIT dev backend. Compiles real Hono + SQLite routes on every 404, runs natively in <1ms, ejects to Hono/FastAPI + Postgres." />
   <meta name="twitter:image" content="https://kishormorol.github.io/on404/og.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-weight='800' font-size='24' fill='%2310b981'%3E404%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050507'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-weight='800' font-size='24' fill='%2310b981'%3E404%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #070709;
-      --panel: #0f0f14;
-      --panel-2: #16161d;
-      --border: #24242f;
-      --border-hi: #343444;
-      --text: #fafafa;
-      --muted: #a1a1aa;
-      --dim: #71717a;
+      --bg: #050508;
+      --bg-elev: #0b0b10;
+      --panel: rgba(14, 14, 20, 0.84);
+      --panel-solid: #0e0e14;
+      --panel-2: #15151f;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-hi: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
       --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
       --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
       --purple: #c084fc;
+      --purple-soft: rgba(192, 132, 252, 0.18);
       --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.16);
       --red: #f87171;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --display: "Plus Jakarta Sans", "Inter", -apple-system, sans-serif;
     }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -40,213 +51,551 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      line-height: 1.55;
+      line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
-    .glow {
+
+    /* Ambient layered background: dot grid + warm/emerald spotlight */
+    .bg-grid {
       position: fixed;
       inset: 0;
+      z-index: -2;
       pointer-events: none;
-      z-index: -1;
-      background:
-        radial-gradient(650px 340px at 20% 0%, rgba(245, 158, 11, 0.08), transparent 70%),
-        radial-gradient(700px 380px at 80% 5%, rgba(16, 185, 129, 0.09), transparent 70%);
+      background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
     }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+    .bg-aurora {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(760px 420px at 18% -5%, rgba(245, 158, 11, 0.13), transparent 70%),
+        radial-gradient(840px 480px at 82% -2%, rgba(16, 185, 129, 0.15), transparent 70%),
+        radial-gradient(620px 380px at 50% 45%, rgba(139, 92, 246, 0.06), transparent 75%);
+    }
 
-    /* Nav */
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+
+    /* Glass Navbar */
     nav {
       position: sticky;
       top: 0;
-      z-index: 50;
-      background: rgba(7, 7, 9, 0.82);
-      backdrop-filter: blur(14px);
+      z-index: 60;
+      background: rgba(5, 5, 8, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 60px;
+      height: 64px;
       gap: 16px;
     }
     .brand {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
       text-decoration: none;
       color: var(--text);
       font-weight: 800;
       font-family: var(--mono);
-      font-size: 16px;
+      font-size: 15px;
+      letter-spacing: -0.02em;
     }
     .logo-pill {
-      background: linear-gradient(135deg, var(--amber), var(--green));
-      color: #05130c;
-      padding: 3px 9px;
-      border-radius: 7px;
+      background: linear-gradient(135deg, #fbbf24 0%, #10b981 100%);
+      color: #03150c;
+      padding: 4px 10px;
+      border-radius: 8px;
       font-weight: 800;
       font-size: 13px;
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.3);
     }
-    .nav-links { display: flex; gap: 20px; align-items: center; }
+    .ver-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .nav-links { display: flex; gap: 24px; align-items: center; }
     .nav-links a {
       color: var(--muted);
       text-decoration: none;
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 500;
-      transition: color 0.15s;
+      transition: color 0.16s;
     }
     .nav-links a:hover { color: var(--text); }
+
     .btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 8px;
-      padding: 9px 15px;
-      border-radius: 8px;
-      font-size: 13px;
+      padding: 10px 17px;
+      border-radius: 10px;
+      font-size: 13.5px;
       font-weight: 600;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid var(--border-hi);
-      background: var(--panel-2);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--text);
-      transition: border-color 0.15s, transform 0.12s, background 0.15s;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.2s ease;
     }
-    .btn:hover { border-color: #52526a; transform: translateY(-1px); }
+    .btn:hover {
+      border-color: rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.075);
+      transform: translateY(-1px);
+    }
     .btn.primary {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: #032113;
-      border-color: transparent;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #021d11;
+      border-color: rgba(16, 185, 129, 0.6);
       font-weight: 700;
+      box-shadow: 0 8px 28px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
-    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.primary:hover {
+      filter: brightness(1.07);
+      box-shadow: 0 12px 34px rgba(16, 185, 129, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    .btn.amber-glow {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(16, 185, 129, 0.18));
+      border-color: rgba(16, 185, 129, 0.45);
+      color: var(--text);
+    }
+    .btn.amber-glow:hover {
+      border-color: var(--green);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
+    }
     .star-pill {
       font-family: var(--mono);
       font-size: 11px;
-      background: rgba(255,255,255,0.08);
+      background: rgba(255, 255, 255, 0.09);
       padding: 2px 7px;
       border-radius: 999px;
+      color: var(--text);
     }
 
     /* Hero */
-    .hero { padding: 68px 0 44px; text-align: center; }
-    .eyebrow {
+    .hero { padding: 78px 0 42px; text-align: center; }
+
+    .live-ticker {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      padding: 6px 14px 6px 10px;
+      border-radius: 999px;
+      background: rgba(14, 14, 22, 0.9);
+      border: 1px solid var(--border-hi);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--muted);
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      margin-bottom: 20px;
+      margin-bottom: 24px;
     }
-    .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .ticker-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 12px var(--green);
+      transition: background 0.25s, box-shadow 0.25s;
+    }
+    .ticker-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .ticker-badge.s404 { background: var(--amber-soft); color: var(--amber); }
+    .ticker-badge.s200 { background: var(--green-soft); color: var(--green); }
+    .ticker-badge.sheal { background: var(--purple-soft); color: var(--purple); }
+    .ticker-text { color: #e2e8f0; }
+
     h1 {
-      margin: 0 auto 16px;
-      max-width: 820px;
-      font-size: clamp(36px, 5.4vw, 60px);
-      line-height: 1.07;
-      letter-spacing: -0.035em;
+      font-family: var(--display);
+      margin: 0 auto 18px;
+      max-width: 880px;
+      font-size: clamp(40px, 6vw, 68px);
+      line-height: 1.04;
+      letter-spacing: -0.04em;
       font-weight: 800;
+      color: #ffffff;
     }
     .grad {
-      background: linear-gradient(90deg, var(--amber), var(--green));
+      background: linear-gradient(95deg, #fbbf24 0%, #34d399 52%, #60a5fa 100%);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
     }
     .lead {
-      max-width: 680px;
-      margin: 0 auto 28px;
+      max-width: 700px;
+      margin: 0 auto 30px;
       color: var(--muted);
-      font-size: 17px;
+      font-size: 18px;
+      line-height: 1.62;
     }
+    .lead strong { color: #f1f5f9; font-weight: 600; }
+    .lead code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: var(--amber);
+      background: var(--amber-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
     .hero-actions {
       display: flex;
       justify-content: center;
       gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 24px;
+      margin-bottom: 26px;
     }
-    .cmd-box {
+
+    /* Tabbed Command Box */
+    .cmd-shell {
       display: inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      background: rgba(12, 12, 18, 0.92);
+      border: 1px solid var(--border-hi);
+      border-radius: 14px;
+      overflow: hidden;
+      max-width: 100%;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+      text-align: left;
+    }
+    .cmd-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .cmd-tab {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .cmd-tab:hover { color: var(--text); }
+    .cmd-tab.active {
+      background: var(--panel-2);
+      border-color: var(--border-hi);
+      color: var(--green);
+    }
+    .cmd-row {
+      display: flex;
       align-items: center;
-      gap: 10px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px 8px 14px;
+      gap: 12px;
+      padding: 11px 12px 11px 16px;
       font-family: var(--mono);
       font-size: 13px;
-      color: #e4e4e7;
-      max-width: 100%;
+      color: #e2e8f0;
     }
-    .cmd-box code { overflow-x: auto; white-space: nowrap; }
+    .cmd-row .prompt { color: var(--green); user-select: none; font-weight: 700; }
+    .cmd-row code { overflow-x: auto; white-space: nowrap; }
     .copy-btn {
       background: var(--panel-2);
       border: 1px solid var(--border-hi);
       color: var(--muted);
-      border-radius: 6px;
-      padding: 5px 9px;
+      border-radius: 7px;
+      padding: 5px 10px;
       font-family: var(--mono);
       font-size: 11px;
+      font-weight: 600;
       cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s;
     }
     .copy-btn:hover { color: var(--text); border-color: var(--green); }
 
+    /* Hero Metrics */
     .metrics {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin: 34px 0 10px;
+      gap: 14px;
+      margin: 42px 0 8px;
     }
     .metric {
-      background: var(--panel);
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
+      border-radius: 14px;
+      padding: 18px 20px;
       text-align: left;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
     }
+    .metric::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent, var(--green));
+      opacity: 0.7;
+    }
+    .metric:hover { border-color: var(--border-hi); transform: translateY(-2px); }
     .metric .val {
       font-family: var(--mono);
-      font-size: 24px;
+      font-size: 26px;
       font-weight: 800;
-      color: var(--text);
+      letter-spacing: -0.03em;
     }
     .metric .val.green { color: var(--green); }
     .metric .val.amber { color: var(--amber); }
     .metric .val.purple { color: var(--purple); }
     .metric .val.blue { color: var(--blue); }
-    .metric .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .metric .lbl { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
 
     /* Sections */
-    section { padding: 54px 0; }
-    .sec-head { margin-bottom: 24px; }
+    section { padding: 64px 0; }
+    .sec-head { margin-bottom: 28px; }
+    .sec-head.center { text-align: center; }
+    .sec-head.center .sec-sub { margin: 0 auto; }
     .sec-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.11em;
       color: var(--green);
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     h2 {
-      margin: 0 0 8px;
-      font-size: clamp(24px, 3vw, 34px);
-      letter-spacing: -0.025em;
+      font-family: var(--display);
+      margin: 0 0 10px;
+      font-size: clamp(26px, 3.4vw, 38px);
+      letter-spacing: -0.03em;
+      line-height: 1.15;
     }
-    .sec-sub { margin: 0; color: var(--muted); max-width: 660px; font-size: 15px; }
+    .sec-sub { margin: 0; color: var(--muted); max-width: 680px; font-size: 15.5px; }
+    .sec-sub code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
 
-    /* Interactive Simulator */
-    .sim {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
+    /* Cinema Voiced Demo Frame */
+    .cinema-wrap {
+      position: relative;
+      border-radius: 20px;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.45), rgba(16, 185, 129, 0.5), rgba(96, 165, 250, 0.35));
+      box-shadow:
+        0 32px 90px rgba(0, 0, 0, 0.65),
+        0 0 80px rgba(16, 185, 129, 0.11);
+    }
+    .cinema-inner {
+      border-radius: 19px;
+      background: #07070b;
       overflow: hidden;
-      box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+    }
+    .cinema-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 18px;
+      background: rgba(12, 12, 18, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dots span { width: 10px; height: 10px; border-radius: 50%; }
+    .dots span:nth-child(1) { background: #ef4444; opacity: 0.9; }
+    .dots span:nth-child(2) { background: #f59e0b; opacity: 0.9; }
+    .dots span:nth-child(3) { background: #10b981; opacity: 0.9; }
+
+    .cinema-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .voice-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.28));
+      color: #ecfdf5;
+      transition: all 0.16s ease;
+    }
+    .voice-btn:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(5, 150, 105, 0.42));
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.35);
+    }
+    .voice-btn.active {
+      background: var(--green);
+      color: #022113;
+      border-color: var(--green);
+    }
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+    }
+    .eq-bars i {
+      display: block;
+      width: 2.5px;
+      height: 4px;
+      border-radius: 2px;
+      background: currentColor;
+      transition: height 0.15s;
+    }
+    .voice-btn.active .eq-bars i:nth-child(1) { animation: eq 0.65s ease-in-out infinite; }
+    .voice-btn.active .eq-bars i:nth-child(2) { animation: eq 0.5s ease-in-out 0.15s infinite; }
+    .voice-btn.active .eq-bars i:nth-child(3) { animation: eq 0.72s ease-in-out 0.08s infinite; }
+    .voice-btn.active .eq-bars i:nth-child(4) { animation: eq 0.58s ease-in-out 0.22s infinite; }
+    @keyframes eq {
+      0%, 100% { height: 3px; }
+      50% { height: 12px; }
+    }
+
+    .video-stage {
+      position: relative;
+      background: #040406;
+    }
+    .video-stage video {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16 / 9;
+      background: #040406;
+    }
+    .floating-unmute {
+      position: absolute;
+      bottom: 62px;
+      right: 18px;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: rgba(5, 5, 10, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(16, 185, 129, 0.7);
+      color: #ffffff;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      transition: transform 0.16s, opacity 0.2s, background 0.16s;
+    }
+    .floating-unmute:hover {
+      transform: scale(1.03);
+      background: rgba(16, 185, 129, 0.92);
+      color: #022013;
+    }
+    .floating-unmute.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .caption-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 11px 18px;
+      background: #0a0a10;
+      border-top: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+    .caption-live {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #f1f5f9;
+      font-weight: 500;
+    }
+    .cc-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--green-soft);
+      color: var(--green);
+      letter-spacing: 0.06em;
+    }
+    .chapters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 12px 18px;
+      background: #07070b;
+      border-top: 1px solid var(--border);
+    }
+    .chap {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chap span { color: var(--dim); margin-right: 5px; }
+    .chap:hover { border-color: var(--border-hi); color: var(--text); }
+    .chap.active {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #ecfdf5;
+    }
+    .chap.active span { color: var(--green); }
+
+    /* Interactive 3-Pane 404 Simulator */
+    .sim {
+      background: var(--panel-solid);
+      border: 1px solid var(--border-hi);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
     }
     .sim-top {
       display: flex;
@@ -254,67 +603,126 @@
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
-      padding: 12px 16px;
-      background: #0b0b0f;
+      padding: 12px 18px;
+      background: #09090e;
       border-bottom: 1px solid var(--border);
     }
-    .dots { display: flex; gap: 6px; align-items: center; }
-    .dots span { width: 10px; height: 10px; border-radius: 50%; background: #2d2d38; }
-    .dots span:nth-child(1) { background: #ef4444; opacity: 0.85; }
-    .dots span:nth-child(2) { background: #f59e0b; opacity: 0.85; }
-    .dots span:nth-child(3) { background: #10b981; opacity: 0.85; }
+    .sim-counters {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .stat-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+    }
+    .stat-chip strong.g { color: var(--green); }
+    .stat-chip strong.a { color: var(--amber); }
+
     .sim-chips {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 14px 16px;
+      padding: 14px 18px;
       border-bottom: 1px solid var(--border);
-      background: #0d0d12;
+      background: #0c0c13;
       align-items: center;
     }
     .chip {
       font-family: var(--mono);
       font-size: 12px;
-      padding: 7px 11px;
-      border-radius: 8px;
+      padding: 7px 12px;
+      border-radius: 9px;
       background: var(--panel-2);
       border: 1px solid var(--border-hi);
       color: var(--text);
       cursor: pointer;
       transition: all 0.14s;
     }
-    .chip:hover { border-color: var(--green); background: #1b2220; }
-    .chip .m { font-weight: 700; margin-right: 5px; }
+    .chip:hover {
+      border-color: var(--green);
+      background: rgba(16, 185, 129, 0.12);
+      transform: translateY(-1px);
+    }
+    .chip .m { font-weight: 700; margin-right: 6px; }
     .chip .m.get { color: var(--blue); }
     .chip .m.post { color: var(--green); }
+
     .sim-body {
       display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      min-height: 360px;
+      grid-template-columns: 185px 350px 1fr;
+      min-height: 380px;
+    }
+    .sim-tree {
+      border-right: 1px solid var(--border);
+      background: #08080d;
+      padding: 14px 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .tree-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--dim);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+    .t-item {
+      padding: 5px 8px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+    }
+    .t-item.active-file {
+      background: rgba(16, 185, 129, 0.13);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--green);
+      animation: fadeSlide 0.25s ease-out;
+    }
+    .t-item.healed-file {
+      background: rgba(192, 132, 252, 0.15);
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      color: var(--purple);
     }
     .sim-left {
       border-right: 1px solid var(--border);
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      background: #0a0a0e;
+      background: #0a0a10;
       font-family: var(--mono);
       font-size: 12px;
     }
     .sim-log {
       display: grid;
-      grid-template-columns: 52px 1fr 82px 58px;
+      grid-template-columns: 42px minmax(115px, 1fr) 70px 52px;
       gap: 8px;
       align-items: center;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--panel);
+      padding: 9px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.025);
       border: 1px solid var(--border);
       animation: fadeSlide 0.2s ease-out;
     }
+    .sim-path {
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
     @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(-4px); }
+      from { opacity: 0; transform: translateY(-5px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .badge {
@@ -326,144 +734,262 @@
       text-transform: uppercase;
       text-align: center;
     }
-    .badge.compiled { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
-    .badge.native { background: rgba(16, 185, 129, 0.18); color: var(--green); }
-    .badge.healed { background: rgba(192, 132, 252, 0.2); color: var(--purple); }
+    .badge.compiled { background: var(--amber-soft); color: var(--amber); }
+    .badge.native { background: var(--green-soft); color: var(--green); }
+    .badge.healed { background: var(--purple-soft); color: var(--purple); }
+
     .sim-right {
       display: flex;
       flex-direction: column;
-      background: #08080b;
+      background: #06060a;
     }
     .sim-tabs {
       display: flex;
       gap: 6px;
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
-      background: #0d0d12;
+      background: #0c0c13;
     }
     .sim-tab {
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 5px 10px;
-      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 7px;
       background: transparent;
       border: 1px solid transparent;
       color: var(--muted);
       cursor: pointer;
     }
-    .sim-tab.active { background: var(--panel-2); border-color: var(--border-hi); color: var(--text); }
+    .sim-tab.active {
+      background: var(--panel-2);
+      border-color: var(--border-hi);
+      color: var(--text);
+    }
     pre.sim-code {
       margin: 0;
       padding: 16px;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.55;
-      color: #e4e4e7;
+      line-height: 1.6;
+      color: #e2e8f0;
       overflow: auto;
-      max-height: 320px;
+      max-height: 340px;
       white-space: pre;
     }
+    .hl-kw { color: #c084fc; }
+    .hl-str { color: #34d399; }
+    .hl-cmt { color: #64748b; }
+    .hl-num { color: #fbbf24; }
 
-    /* Video Showcase */
-    .video-frame {
-      border-radius: 16px;
-      overflow: hidden;
-      border: 1px solid var(--border-hi);
-      background: #050507;
-      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+    /* Pipeline Diagram */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 28px;
     }
-    .video-frame video { width: 100%; display: block; }
+    .pipe-step {
+      position: relative;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .pipe-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--amber);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .pipe-step h3 { margin: 0 0 6px; font-size: 15.5px; font-weight: 700; }
+    .pipe-step p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 
-    /* Cards Grid */
+    /* Live Ollama Benchmark Card */
+    .bench-card {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.06), rgba(14, 14, 20, 0.92));
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .bench-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .bench-rows { display: flex; flex-direction: column; gap: 10px; }
+    .bench-row {
+      display: grid;
+      grid-template-columns: 270px 1fr 120px;
+      gap: 14px;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(5, 5, 10, 0.65);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .bench-row.hot {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(16, 185, 129, 0.09);
+    }
+    .bar-track {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--amber), #f97316);
+    }
+    .bar-fill.fast {
+      background: linear-gradient(90deg, var(--green), #34d399);
+      box-shadow: 0 0 12px var(--green);
+    }
+
+    /* Feature Bento Cards */
     .cards {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
+      gap: 16px;
     }
     .card {
-      background: var(--panel);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.01));
       border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 20px;
+      border-radius: 16px;
+      padding: 22px;
+      transition: border-color 0.2s, transform 0.2s, background 0.2s;
+    }
+    .card:hover {
+      border-color: rgba(16, 185, 129, 0.4);
+      transform: translateY(-2px);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(16, 185, 129, 0.03));
     }
     .card-tag {
       font-family: var(--mono);
       font-size: 11px;
+      font-weight: 700;
       color: var(--amber);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       display: inline-block;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--amber-soft);
     }
-    .card h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; }
-    .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    .card h3 { margin: 0 0 8px; font-size: 16.5px; letter-spacing: -0.015em; }
+    .card p { margin: 0; color: var(--muted); font-size: 13.8px; line-height: 1.58; }
+    .card code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
 
     /* Comparison Table */
     .table-wrap {
       overflow-x: auto;
-      background: var(--panel);
+      background: var(--panel-solid);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { background: #0c0c10; color: var(--muted); font-size: 12px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 15px 18px; border-bottom: 1px solid var(--border); text-align: left; }
+    th {
+      background: #0a0a10;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+    }
     tr:last-child td { border-bottom: none; }
-    .hl-col { background: rgba(16, 185, 129, 0.06); }
+    .hl-col { background: rgba(16, 185, 129, 0.065); }
     .yes { color: var(--green); font-weight: 700; }
     .no { color: var(--dim); }
 
     /* Eject Switcher */
     .eject-box {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
       overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
     }
     .eject-tabs {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      padding: 12px 16px;
-      background: #0c0c10;
+      padding: 13px 18px;
+      background: #0a0a10;
       border-bottom: 1px solid var(--border);
     }
     .eject-tab {
       font-family: var(--mono);
       font-size: 12px;
-      padding: 7px 12px;
+      font-weight: 600;
+      padding: 7px 13px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--muted);
       cursor: pointer;
+      transition: all 0.14s;
     }
+    .eject-tab:hover { color: var(--text); border-color: var(--border-hi); }
     .eject-tab.active {
       border-color: var(--green);
-      color: var(--text);
-      background: rgba(16, 185, 129, 0.14);
+      color: #ecfdf5;
+      background: rgba(16, 185, 129, 0.16);
     }
 
-    /* Providers Row */
+    /* Providers Grid */
     .providers {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
-      margin-top: 16px;
+      margin-top: 18px;
     }
     .prov-pill {
       font-family: var(--mono);
-      font-size: 12px;
-      padding: 8px 13px;
+      font-size: 12.5px;
+      padding: 9px 14px;
       border-radius: 10px;
-      background: var(--panel);
+      background: rgba(255, 255, 255, 0.03);
       border: 1px solid var(--border);
-      color: #e4e4e7;
+      color: #f1f5f9;
+      transition: border-color 0.15s;
     }
-    .prov-pill span { color: var(--muted); }
+    .prov-pill:hover { border-color: var(--border-hi); }
+    .prov-pill span { color: var(--muted); margin-left: 4px; }
+
+    /* Final CTA Banner */
+    .cta-banner {
+      margin: 24px 0 64px;
+      padding: 44px 32px;
+      border-radius: 22px;
+      text-align: center;
+      background:
+        radial-gradient(600px 260px at 50% 0%, rgba(16, 185, 129, 0.18), transparent 75%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(14, 14, 20, 0.94));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .cta-banner h2 { margin-bottom: 12px; }
+    .cta-banner p { color: var(--muted); max-width: 560px; margin: 0 auto 24px; }
 
     /* Footer */
     footer {
       border-top: 1px solid var(--border);
-      padding: 40px 0 56px;
+      padding: 36px 0 54px;
       color: var(--muted);
       font-size: 13px;
     }
@@ -474,33 +1000,53 @@
       flex-wrap: wrap;
       gap: 14px;
     }
-    .footer-links { display: flex; gap: 18px; }
+    .footer-links { display: flex; gap: 20px; }
     .footer-links a { color: var(--muted); text-decoration: none; }
     .footer-links a:hover { color: var(--text); }
 
-    @media (max-width: 860px) {
-      .metrics { grid-template-columns: repeat(2, 1fr); }
+    /* Subtle reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.in { opacity: 1; transform: translateY(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .voice-btn.active .eq-bars i { animation: none; }
+    }
+
+    @media (max-width: 960px) {
+      .metrics, .pipeline { grid-template-columns: repeat(2, 1fr); }
       .cards { grid-template-columns: 1fr; }
       .sim-body { grid-template-columns: 1fr; }
-      .sim-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .sim-tree, .sim-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .bench-row { grid-template-columns: 1fr; gap: 6px; }
       .nav-links { display: none; }
+    }
+    @media (max-width: 560px) {
+      .metrics, .pipeline { grid-template-columns: 1fr; }
+      .floating-unmute { bottom: 52px; right: 10px; padding: 6px 11px; font-size: 11px; }
+      .cinema-meta { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="glow"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-aurora"></div>
 
   <nav>
     <div class="wrap nav-inner">
       <a class="brand" href="#">
         <span class="logo-pill">on404</span>
-        <span>v0.4.0</span>
+        <span class="ver-pill">v0.4.0</span>
       </a>
       <div class="nav-links">
-        <a href="#simulator">Try Simulator</a>
-        <a href="#demo">Live Demo</a>
+        <a href="#demo">Voiced Demo</a>
+        <a href="#simulator">404 Simulator</a>
+        <a href="#benchmark">Ollama Benchmark</a>
         <a href="#features">Architecture</a>
-        <a href="#compare">Compare</a>
         <a href="#eject">Eject</a>
         <a href="#local-ai">Local AI</a>
       </div>
@@ -514,66 +1060,142 @@
 
   <header class="hero">
     <div class="wrap">
-      <div class="eyebrow">
-        <span class="dot"></span>
-        <span>Zero-code JIT dev backend · Node 22.18+ / Bun · Only 2 runtime deps</span>
+      <div class="live-ticker" aria-live="polite">
+        <span class="ticker-dot" id="ticker-dot"></span>
+        <span class="ticker-badge s404" id="ticker-badge">404 CAUGHT</span>
+        <span class="ticker-text" id="ticker-text">GET /api/invoices → scanning src/types.ts…</span>
       </div>
+
       <h1>The backend that doesn't exist <span class="grad">until you call it.</span></h1>
       <p class="lead">
-        Start an empty server with <strong>0 routes, 0 schemas, and 0 backend files</strong>.
-        Every HTTP <code>404</code> reads your frontend TypeScript types, compiles a real <strong>Hono + SQLite</strong> route on disk,
-        verifies it in memory, and serves every future call natively in <strong>&lt;1ms</strong> with zero LLM calls.
+        Start an empty HTTP server with <strong>0 routes, 0 schemas, and 0 lines of backend code</strong>.
+        Every <code>404</code> reads your frontend TypeScript types, compiles a real <strong>Hono + SQLite</strong> route on disk,
+        runs a 3-stage safety gate, and serves every future call natively in <strong>0.18ms</strong> with zero LLM tokens.
       </p>
 
       <div class="hero-actions">
         <a class="btn primary" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">★ Star kishormorol/on404</a>
-        <a class="btn" href="#simulator">Try Interactive 404 Simulator ↓</a>
-        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.4.0" target="_blank" rel="noopener">Release v0.4.0 ↗</a>
+        <a class="btn amber-glow" href="#demo" onclick="playWithVoice()">🔊 Watch Voiced Demo</a>
+        <a class="btn" href="#simulator">Try Live Simulator ↓</a>
       </div>
 
-      <div class="cmd-box">
-        <code id="install-cmd">git clone https://github.com/kishormorol/on404 &amp;&amp; cd on404 &amp;&amp; npm i &amp;&amp; npm run demo</code>
-        <button class="copy-btn" onclick="copyText('install-cmd', this)">Copy</button>
+      <div class="cmd-shell">
+        <div class="cmd-tabs">
+          <button class="cmd-tab active" onclick="setInstallTab('git', this)">Git Quick Demo</button>
+          <button class="cmd-tab" onclick="setInstallTab('npx', this)">npx (npm)</button>
+          <button class="cmd-tab" onclick="setInstallTab('ollama', this)">Local Ollama</button>
+        </div>
+        <div class="cmd-row">
+          <span class="prompt">$</span>
+          <code id="install-cmd">git clone https://github.com/kishormorol/on404 &amp;&amp; cd on404 &amp;&amp; npm i &amp;&amp; npm run demo</code>
+          <button class="copy-btn" onclick="copyText('install-cmd', this)">Copy</button>
+        </div>
       </div>
 
       <div class="metrics">
-        <div class="metric">
+        <div class="metric" style="--accent: var(--green)">
           <div class="val green">0.18ms</div>
-          <div class="lbl">Native hot-path hit after local Ollama compile (0 tokens)</div>
+          <div class="lbl">Native hot-path latency after Ollama compile (0 tokens)</div>
         </div>
-        <div class="metric">
+        <div class="metric" style="--accent: var(--amber)">
           <div class="val amber">2 deps</div>
-          <div class="lbl">Only Hono + node-server · built-in node:sqlite</div>
+          <div class="lbl">Only Hono + node-server · built-in node:sqlite / bun:sqlite</div>
         </div>
-        <div class="metric">
+        <div class="metric" style="--accent: var(--purple)">
           <div class="val purple">4 targets</div>
-          <div class="lbl">Eject to Hono or FastAPI × SQLite or Postgres</div>
+          <div class="lbl">Eject standalone Hono or FastAPI × SQLite or Postgres</div>
         </div>
-        <div class="metric">
-          <div class="val blue">0 keys</div>
-          <div class="lbl">Auto-detects Ollama/oMLX or runs zero-LLM offline</div>
+        <div class="metric" style="--accent: var(--blue)">
+          <div class="val blue">7/7 CI</div>
+          <div class="lbl">Verified on Linux + Windows (Node 22/24/25) &amp; Bun</div>
         </div>
       </div>
     </div>
   </header>
 
-  <section id="simulator">
+  <section id="demo" class="reveal">
     <div class="wrap">
       <div class="sec-head">
-        <div class="sec-kicker">Interactive Preview</div>
-        <h2>Click an endpoint — watch a 404 write its own backend</h2>
-        <p class="sec-sub">Click any endpoint once to trigger cold compilation, then click the exact same endpoint again to see it switch to <strong>0.3ms native execution with 0 tokens</strong>.</p>
+        <div class="sec-kicker">● Real Recording · Voiced Walkthrough</div>
+        <h2>Watch a 404 write its own backend in 30 seconds</h2>
+        <p class="sec-sub">Real split-screen capture of <code>on404 demo</code> with synchronized narration and captions: watch <code>.on404/routes/invoices.ts</code> &amp; <code>dev.db</code> materialize live, drop to <strong>&lt;1ms native</strong>, auto-heal <code>/pay</code>, serve <code>/summary</code> &amp; <code>?export=csv</code>, handle binary uploads, and eject.</p>
+      </div>
+
+      <div class="cinema-wrap">
+        <div class="cinema-inner">
+          <div class="cinema-bar">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <div class="cinema-title">
+                <span>docs/demo.mp4</span>
+                <span class="cinema-meta">· 1280×720 · Voiceover + Captions</span>
+              </div>
+            </div>
+            <div class="audio-controls">
+              <button class="copy-btn" id="cc-toggle" onclick="toggleCaptions()">CC: ON</button>
+              <button class="voice-btn" id="voice-toggle" onclick="toggleVoice()">
+                <span class="eq-bars"><i></i><i></i><i></i><i></i></span>
+                <span id="voice-label">Enable Voiceover</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="video-stage">
+            <button class="floating-unmute" id="floating-unmute" onclick="playWithVoice()">
+              🔊 Listen with Voiceover
+            </button>
+            <video id="demo-video" autoplay loop muted playsinline controls poster="og.png" preload="metadata">
+              <source src="demo.mp4" type="video/mp4" />
+              <track id="demo-track" kind="captions" src="demo.vtt" srclang="en" label="English" />
+              <img src="demo.gif" alt="on404 live split-screen demo" style="width:100%" />
+            </video>
+          </div>
+
+          <div class="caption-strip" id="caption-strip">
+            <div class="caption-live">
+              <span class="cc-tag">VO</span>
+              <span id="live-caption">Meet on404: zero routes, zero backend code.</span>
+            </div>
+            <span style="font-family:var(--mono);font-size:11.5px;color:var(--dim)" id="video-time">0:00 / 0:31</span>
+          </div>
+
+          <div class="chapters" id="chapters">
+            <button class="chap active" data-t="0" onclick="jumpChapter(0)"><span>0:00</span>Zero Code</button>
+            <button class="chap" data-t="3.75" onclick="jumpChapter(3.75)"><span>0:04</span>Cold 404 Compile</button>
+            <button class="chap" data-t="9.1" onclick="jumpChapter(9.1)"><span>0:09</span>&lt;1ms Native</button>
+            <button class="chap" data-t="14.35" onclick="jumpChapter(14.35)"><span>0:14</span>Auto-Heal /pay</button>
+            <button class="chap" data-t="17.7" onclick="jumpChapter(17.7)"><span>0:18</span>Summary · CSV · Uploads</button>
+            <button class="chap" data-t="22.45" onclick="jumpChapter(22.45)"><span>0:22</span>Mission Control</button>
+            <button class="chap" data-t="25.65" onclick="jumpChapter(25.65)"><span>0:26</span>Eject to Prod</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="simulator" class="reveal">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Interactive Sandbox</div>
+        <h2>Click an endpoint — watch files appear &amp; tokens drop to zero</h2>
+        <p class="sec-sub">Click any endpoint once to compile a real TypeScript file into <code>.on404/</code>. Click the same endpoint again and watch <strong>LLM Calls stay flat</strong> while native hits execute in <strong>0.18–0.4ms</strong>.</p>
       </div>
 
       <div class="sim">
         <div class="sim-top">
-          <div class="dots"><span></span><span></span><span></span></div>
-          <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">on404 --src ./examples/invoice-app/src · http://127.0.0.1:4040</span>
-          <button class="copy-btn" onclick="resetSim()">Reset 404 State</button>
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="dots"><span></span><span></span><span></span></div>
+            <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">on404 --src ./examples/invoice-app/src · :4040</span>
+          </div>
+          <div class="sim-counters">
+            <span class="stat-chip">Compiles: <strong class="a" id="cnt-compiles">0</strong></span>
+            <span class="stat-chip">Native 0-Token Hits: <strong class="g" id="cnt-native">0</strong></span>
+            <button class="copy-btn" onclick="resetSim()">Reset 404</button>
+          </div>
         </div>
 
         <div class="sim-chips">
-          <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Click to fire →</span>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Fire request →</span>
           <button class="chip" onclick="simHit('invoices')"><span class="m get">GET</span>/api/invoices</button>
           <button class="chip" onclick="simHit('pay')"><span class="m post">POST</span>/api/invoices/7/pay</button>
           <button class="chip" onclick="simHit('uploads')"><span class="m post">POST</span>/api/uploads</button>
@@ -582,6 +1204,11 @@
         </div>
 
         <div class="sim-body">
+          <div class="sim-tree">
+            <div class="tree-label">Workspace .on404/</div>
+            <div class="t-item"><span>📁 src/types.ts</span><span style="font-size:10px;color:var(--blue)">X-Ray</span></div>
+            <div id="sim-files"></div>
+          </div>
           <div class="sim-left" id="sim-logs"></div>
           <div class="sim-right">
             <div class="sim-tabs">
@@ -596,44 +1223,100 @@
     </div>
   </section>
 
-  <section id="demo">
+  <section id="benchmark" class="reveal">
     <div class="wrap">
       <div class="sec-head">
-        <div class="sec-kicker">Real Recording · Zero Mockups</div>
-        <h2>Split-Screen Live Demo: Files materialize as you click</h2>
-        <p class="sec-sub">Real recording of <code>npm run demo</code>: watch <code>.on404/routes/invoices.ts</code> and <code>dev.db</code> appear on disk on cold 404, drop to <strong>0.18–0.41ms native</strong>, auto-heal <code>/pay</code>, serve <code>/summary</code> &amp; <code>?export=csv</code>, handle multipart uploads, and eject.</p>
+        <div class="sec-kicker">Verified On Real Local Hardware</div>
+        <h2>Compile once with local Ollama. Run native forever.</h2>
+        <p class="sec-sub">Measured with <code>npm run test:live</code> against local Ollama (<code>qwen2.5-coder:7b</code> on Apple Silicon) with zero cloud API keys — 5/5 endpoints passed.</p>
       </div>
-      <div class="video-frame">
-        <video autoplay loop muted playsinline controls poster="og.png">
-          <source src="demo.mp4" type="video/mp4" />
-          <img src="demo.gif" alt="on404 live demo" style="width:100%" />
-        </video>
+
+      <div class="bench-card">
+        <div class="bench-top">
+          <div style="font-family:var(--mono);font-size:13px">
+            <strong style="color:var(--green)">5/5 PASSED</strong>
+            <span style="color:var(--muted)"> · Local Ollama <code>qwen2.5-coder:7b</code> · 0 cloud keys</span>
+          </div>
+          <span class="ver-pill" style="color:var(--green);border-color:rgba(16,185,129,0.4)">102,500× faster after compile</span>
+        </div>
+
+        <div class="bench-rows">
+          <div class="bench-row">
+            <div><strong>GET /api/invoices</strong> <span style="color:var(--muted)">(X-Ray TS)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+            <div style="text-align:right;color:var(--amber)">18.5s · compiled</div>
+          </div>
+          <div class="bench-row hot">
+            <div><strong style="color:var(--green)">GET /api/invoices</strong> <span style="color:#a7f3d0">(2nd call)</span></div>
+            <div class="bar-track"><div class="bar-fill fast" style="width:2%"></div></div>
+            <div style="text-align:right;color:var(--green);font-weight:800">0.18ms · native</div>
+          </div>
+          <div class="bench-row">
+            <div><strong>GET /api/reports/summary</strong> <span style="color:var(--muted)">(SQL)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:71%"></div></div>
+            <div style="text-align:right;color:var(--amber)">13.1s · compiled</div>
+          </div>
+          <div class="bench-row">
+            <div><strong>POST /api/bookmarks</strong> <span style="color:var(--muted)">(body schema)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:46%"></div></div>
+            <div style="text-align:right;color:var(--amber)">8.5s · compiled</div>
+          </div>
+          <div class="bench-row">
+            <div><strong>GET /api/exports?export=csv</strong> <span style="color:var(--muted)">(CSV)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:42%"></div></div>
+            <div style="text-align:right;color:var(--amber)">7.7s · compiled</div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="features">
+  <section id="features" class="reveal">
     <div class="wrap">
       <div class="sec-head">
-        <div class="sec-kicker">Engineered for Real Apps</div>
-        <h2>Why engineers actually trust it beyond a demo</h2>
-        <p class="sec-sub">Every trap that kills naive AI server experiments is solved in the core runtime.</p>
+        <div class="sec-kicker">Architecture &amp; Safety</div>
+        <h2>Engineered to survive real frontend apps</h2>
+        <p class="sec-sub">Every edge case that breaks naive AI server demos — race conditions, SSRF, schema drift, and vendor lock-in — is solved in the core runtime.</p>
       </div>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <span class="pipe-num">STAGE 01</span>
+          <h3>Catch HTTP 404</h3>
+          <p>Coalesces concurrent React page-load <code>fetch()</code> stampedes into one compile per resource.</p>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STAGE 02</span>
+          <h3>Live Frontend X-Ray</h3>
+          <p>Auto-rescans <code>--src</code> for TypeScript interfaces and URL templates so fields match on call #1.</p>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STAGE 03</span>
+          <h3>3-Stage Safety Gate</h3>
+          <p>Static check + module load check + ephemeral <code>:memory:</code> SQLite smoke test before touching disk.</p>
+        </div>
+        <div class="pipe-step">
+          <span class="pipe-num">STAGE 04</span>
+          <h3>Atomic Native Mount</h3>
+          <p>Serialized SQLite migration + writes <code>.on404/routes/*.ts</code> — future calls run natively in &lt;1ms.</p>
+        </div>
+      </div>
+
       <div class="cards">
         <div class="card">
           <span class="card-tag">01 · FRONTEND X-RAY</span>
           <h3>Reads your TypeScript types live</h3>
-          <p>On every cold <code>404</code>, <code>on404</code> auto-rescans <code>--src</code> for interfaces, <code>fetch()</code> URL templates (<code>/api/invoices/${id}</code>), and payloads so newly added UI types work with zero restarts.</p>
+          <p>On every cold <code>404</code>, <code>on404</code> auto-rescans <code>--src</code> for interfaces, <code>fetch()</code> templates (<code>/api/invoices/${id}</code>), and JSON payloads so newly added UI types work with zero restarts.</p>
         </div>
         <div class="card">
           <span class="card-tag">02 · 3-STAGE SAFETY GATE</span>
           <h3>Never blindly runs generated code</h3>
-          <p>Static checks block <code>child_process</code>, <code>fs</code>, SSRF <code>fetch()</code>, <code>WebSocket</code>, <code>eval</code>, bracket escapes, <code>ATTACH DATABASE</code>, and <code>VACUUM INTO</code>, then smoke-test in an ephemeral <code>:memory:</code> SQLite clone.</p>
+          <p>Static checks block <code>child_process</code>, <code>fs</code>, SSRF <code>fetch()</code>, <code>WebSocket</code>, <code>eval</code>, bracket escapes, <code>import.meta</code>, <code>ATTACH DATABASE</code>, and <code>VACUUM INTO</code>, then smoke-test in <code>:memory:</code> SQLite.</p>
         </div>
         <div class="card">
           <span class="card-tag">03 · STAMPEDE SAFE</span>
-          <h3>Coalesces parallel React mount calls</h3>
-          <p>When a page fires 6 <code>fetch()</code> calls simultaneously, concurrent 404s share one compile promise per resource and serialize SQLite migrations atomically with rollback.</p>
+          <h3>Coalesces parallel mount calls</h3>
+          <p>When a dashboard fires 6 <code>fetch()</code> calls at once, concurrent 404s share a single compile promise and serialize SQLite migrations atomically with rollback.</p>
         </div>
         <div class="card">
           <span class="card-tag">04 · REALTIME + UPLOADS + AUTH</span>
@@ -642,23 +1325,23 @@
         </div>
         <div class="card">
           <span class="card-tag">05 · SCHEMA DRIFT HEALING</span>
-          <h3>Add fields in your UI without stopping</h3>
+          <h3>Add fields without stopping</h3>
           <p>Send a new field or sub-action like <code>POST /api/invoices/1/pay</code> in dev mode — <code>on404</code> runs <code>ALTER TABLE ADD COLUMN</code> or adds the handler while preserving existing rows.</p>
         </div>
         <div class="card">
           <span class="card-tag">06 · MISSION CONTROL /_404</span>
           <h3>Inspect, edit, lock, and explore</h3>
-          <p>Built-in dark-mode dashboard with live SSE compile feed, TypeScript route editor, <code>🔒 Lock</code> freeze toggle, SQLite table viewer, object browser, and interactive <code>GET/POST/PATCH/DELETE</code> API Explorer at <code>/_404/docs</code>.</p>
+          <p>Built-in dark dashboard with live SSE compile feed, TypeScript route editor, <code>🔒 Lock</code> freeze toggle, SQLite viewer, object browser, and interactive <code>GET/POST/PATCH/DELETE</code> API Explorer at <code>/_404/docs</code>.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <section id="compare">
+  <section id="compare" class="reveal">
     <div class="wrap">
       <div class="sec-head">
         <div class="sec-kicker">Comparison</div>
-        <h2>How on404 compares</h2>
+        <h2>Why developers switch from mocks to on404</h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -687,7 +1370,7 @@
               <td class="no">✗ Mock JSON</td>
             </tr>
             <tr>
-              <td>Reads frontend TypeScript interfaces</td>
+              <td>Reads frontend TypeScript interfaces live</td>
               <td class="hl-col yes">✓ Frontend X-Ray</td>
               <td class="no">✗</td>
               <td class="no">✗</td>
@@ -695,7 +1378,7 @@
             </tr>
             <tr>
               <td>Native &lt;1ms hot path (0 LLM calls after compile)</td>
-              <td class="hl-col yes">✓ 0.2–0.5ms</td>
+              <td class="hl-col yes">✓ 0.18–0.5ms</td>
               <td class="yes">✓ Native</td>
               <td class="yes">✓ Native</td>
               <td class="no">✗ LLM per request</td>
@@ -713,12 +1396,12 @@
     </div>
   </section>
 
-  <section id="eject">
+  <section id="eject" class="reveal">
     <div class="wrap">
       <div class="sec-head">
         <div class="sec-kicker">Zero Lock-In Production Exit</div>
         <h2>Dev-only compiler. Eject clean code when you ship.</h2>
-        <p class="sec-sub"><code>on404 eject</code> strips 100% of compiler and AI code, outputting a standalone repo with migrations, tests, and a <code>Dockerfile</code>.</p>
+        <p class="sec-sub"><code>on404 eject</code> strips 100% of compiler and AI code, outputting a standalone repo with migrations, tests, preserved sub-actions, and a <code>Dockerfile</code>.</p>
       </div>
       <div class="eject-box">
         <div class="eject-tabs">
@@ -732,12 +1415,12 @@
     </div>
   </section>
 
-  <section id="local-ai">
+  <section id="local-ai" class="reveal">
     <div class="wrap">
       <div class="sec-head">
         <div class="sec-kicker">Local-AI First</div>
-        <h2>Works with Ollama, oMLX, cloud keys — or zero LLM at all</h2>
-        <p class="sec-sub">On startup, <code>on404</code> auto-detects cloud keys or local inference servers on localhost, and falls back to its built-in zero-LLM Frontend X-Ray compiler so first run never fails.</p>
+        <h2>Works with Ollama, oMLX, Claude/Codex CLIs — or zero LLM</h2>
+        <p class="sec-sub">On startup, <code>on404</code> probes local inference servers in parallel, filters out embedding/guard models, strips <code>&lt;think&gt;</code> blocks for reasoning models, and falls back to its built-in offline Frontend X-Ray compiler so first run never fails.</p>
       </div>
       <div class="providers">
         <div class="prov-pill">oMLX <span>127.0.0.1:8000</span></div>
@@ -749,7 +1432,17 @@
         <div class="prov-pill">Google Gemini <span>GEMINI_API_KEY</span></div>
         <div class="prov-pill">Claude Code CLI <span>--provider claude-cli</span></div>
         <div class="prov-pill">OpenAI Codex CLI <span>--provider codex-cli</span></div>
-        <div class="prov-pill" style="border-color:rgba(16,185,129,0.45);color:var(--green)">Zero-LLM Smart Compiler <span>built-in offline</span></div>
+        <div class="prov-pill" style="border-color:rgba(16,185,129,0.5);color:var(--green);background:rgba(16,185,129,0.08)">Zero-LLM Smart Compiler <span>built-in offline</span></div>
+      </div>
+
+      <div class="cta-banner">
+        <h2>Stop writing throwaway mock backends.</h2>
+        <p>Start with zero routes, let your frontend shape the API, and eject clean Hono or FastAPI code whenever you're ready to deploy.</p>
+        <div class="hero-actions" style="margin-bottom:0">
+          <a class="btn primary" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">★ Star on GitHub</a>
+          <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.4.0" target="_blank" rel="noopener">Release v0.4.0 ↗</a>
+          <a class="btn" href="#demo" onclick="playWithVoice()">🔊 Replay Voiced Demo</a>
+        </div>
       </div>
     </div>
   </section>
@@ -769,10 +1462,130 @@
   </footer>
 
   <script>
+    // =========================================================================
+    // 1. Hero Live 404 -> Compile -> 0.18ms Native Ticker
+    // =========================================================================
+    const TICKER_FRAMES = [
+      { cls: 's404', dot: '#f59e0b', badge: '404 CAUGHT', text: 'GET /api/invoices → scanning src/types.ts (Invoice)' },
+      { cls: 's404', dot: '#f59e0b', badge: 'COMPILING', text: 'Writing .on404/routes/invoices.ts + SQLite migration…' },
+      { cls: 's200', dot: '#10b981', badge: '200 NATIVE', text: 'GET /api/invoices → 0.18ms · 0 LLM tokens' },
+      { cls: 'sheal', dot: '#c084fc', badge: 'AUTO-HEALED', text: 'POST /api/invoices/7/pay → added sub-route live' },
+      { cls: 's200', dot: '#10b981', badge: 'EJECT READY', text: 'on404 eject → standalone Hono / FastAPI (0 AI left)' },
+    ];
+    let tickerIdx = 0;
+    setInterval(() => {
+      tickerIdx = (tickerIdx + 1) % TICKER_FRAMES.length;
+      const f = TICKER_FRAMES[tickerIdx];
+      document.getElementById('ticker-dot').style.background = f.dot;
+      document.getElementById('ticker-dot').style.boxShadow = '0 0 12px ' + f.dot;
+      const b = document.getElementById('ticker-badge');
+      b.className = 'ticker-badge ' + f.cls;
+      b.textContent = f.badge;
+      document.getElementById('ticker-text').textContent = f.text;
+    }, 2600);
+
+    // =========================================================================
+    // 2. Install Command Switcher
+    // =========================================================================
+    const INSTALL_CMDS = {
+      git: 'git clone https://github.com/kishormorol/on404 && cd on404 && npm i && npm run demo',
+      npx: 'npx on404 demo',
+      ollama: 'npx on404 demo --provider ollama',
+    };
+    function setInstallTab(key, btn) {
+      document.querySelectorAll('.cmd-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('install-cmd').textContent = INSTALL_CMDS[key];
+    }
+
+    // =========================================================================
+    // 3. Voiced Demo Player + Live Synchronized Captions & Chapters
+    // =========================================================================
+    const CUES = [
+      { start: 0.0,   end: 3.70,  chap: 0, text: 'Meet on404: zero routes, zero backend code.' },
+      { start: 3.70,  end: 9.05,  chap: 1, text: 'On the first 404, it reads your TypeScript types & compiles real Hono + SQLite.' },
+      { start: 9.05,  end: 14.30, chap: 2, text: 'Every reload runs natively under 1ms — with zero LLM tokens.' },
+      { start: 14.30, end: 17.65, chap: 3, text: 'Hit /pay, and on404 auto-heals the new endpoint live.' },
+      { start: 17.65, end: 22.40, chap: 4, text: 'SQL summaries, CSV exports, and binary uploads work automatically.' },
+      { start: 22.40, end: 25.58, chap: 5, text: 'Inspect, edit, or lock any route in /_404 Mission Control.' },
+      { start: 25.58, end: 32.00, chap: 6, text: 'Then run `on404 eject` — standalone Hono or FastAPI, zero AI left in production.' },
+    ];
+
+    const demoVideo = document.getElementById('demo-video');
+    const voiceToggle = document.getElementById('voice-toggle');
+    const voiceLabel = document.getElementById('voice-label');
+    const floatUnmute = document.getElementById('floating-unmute');
+    const liveCaption = document.getElementById('live-caption');
+    const captionStrip = document.getElementById('caption-strip');
+    const videoTime = document.getElementById('video-time');
+    let captionsOn = true;
+
+    function syncAudioUi() {
+      const audible = !demoVideo.muted && !demoVideo.paused;
+      voiceToggle.classList.toggle('active', !demoVideo.muted);
+      voiceLabel.textContent = demoVideo.muted ? 'Enable Voiceover' : 'Voiceover ON';
+      floatUnmute.classList.toggle('hidden', !demoVideo.muted);
+    }
+
+    function playWithVoice() {
+      demoVideo.muted = false;
+      demoVideo.volume = 1;
+      if (demoVideo.currentTime > 26 || demoVideo.paused) {
+        demoVideo.currentTime = 0;
+      }
+      demoVideo.play().catch(() => {});
+      syncAudioUi();
+    }
+
+    function toggleVoice() {
+      if (demoVideo.muted) {
+        demoVideo.muted = false;
+        demoVideo.volume = 1;
+        if (demoVideo.paused) demoVideo.play().catch(() => {});
+      } else {
+        demoVideo.muted = true;
+      }
+      syncAudioUi();
+    }
+
+    function toggleCaptions() {
+      captionsOn = !captionsOn;
+      document.getElementById('cc-toggle').textContent = captionsOn ? 'CC: ON' : 'CC: OFF';
+      captionStrip.style.display = captionsOn ? 'flex' : 'none';
+    }
+
+    function jumpChapter(sec) {
+      demoVideo.currentTime = sec;
+      demoVideo.play().catch(() => {});
+    }
+
+    function fmtClock(s) {
+      const m = Math.floor(s / 60);
+      const r = Math.floor(s % 60);
+      return m + ':' + String(r).padStart(2, '0');
+    }
+
+    demoVideo.addEventListener('volumechange', syncAudioUi);
+    demoVideo.addEventListener('play', syncAudioUi);
+    demoVideo.addEventListener('timeupdate', () => {
+      const t = demoVideo.currentTime || 0;
+      const dur = demoVideo.duration || 31;
+      videoTime.textContent = fmtClock(t) + ' / ' + fmtClock(dur);
+      const cue = CUES.find(c => t >= c.start && t < c.end) || CUES[0];
+      if (cue) {
+        liveCaption.textContent = cue.text;
+        const buttons = document.querySelectorAll('#chapters .chap');
+        buttons.forEach((b, idx) => b.classList.toggle('active', idx === cue.chap));
+      }
+    });
+
+    // =========================================================================
+    // 4. Interactive 3-Pane 404 Simulator with File Tree + Syntax Highlighting
+    // =========================================================================
     const SCENARIOS = {
       invoices: {
-        method: 'GET', path: '/api/invoices', compileMs: '19.1ms', nativeMs: '0.3ms', status: 200,
-        code: `// .on404/routes/invoices.ts (compiled from examples/invoice-app/src/types.ts)
+        method: 'GET', path: '/api/invoices', file: 'routes/invoices.ts', compileMs: '18.9ms', nativeMs: '0.18ms', status: 200,
+        code: `// .on404/routes/invoices.ts (compiled from src/types.ts)
 import type { Hono } from 'hono';
 import type { RouteContext } from '../runtime.ts';
 
@@ -790,7 +1603,7 @@ export function register(app: Hono, ctx: RouteContext): void {
       'INSERT INTO "invoices" ("invoiceNumber","clientName","amountCents","status","dueDate") VALUES (?,?,?,?,?)',
       [body.invoiceNumber, body.clientName, body.amountCents, body.status, body.dueDate],
     );
-    const created = ctx.db.get('SELECT * FROM "invoices" WHERE id = ?', [Number(res.lastInsertRowid)]);
+    const created = ctx.db.get('SELECT * FROM "invoices" WHERE id = ?', [res.lastInsertRowid]);
     ctx.realtime.publish('invoices', 'created', created);
     return c.json(created, 201);
   });
@@ -811,8 +1624,8 @@ export function register(app: Hono, ctx: RouteContext): void {
 );`
       },
       pay: {
-        method: 'POST', path: '/api/invoices/7/pay', compileMs: '7.8ms', nativeMs: '0.2ms', status: 200, heal: true,
-        code: `// Auto-healed sub-route added to .on404/routes/invoices.ts (existing rows preserved)
+        method: 'POST', path: '/api/invoices/7/pay', file: 'routes/invoices.ts', compileMs: '7.4ms', nativeMs: '0.21ms', status: 200, heal: true,
+        code: `// Auto-healed sub-route appended to .on404/routes/invoices.ts (existing rows preserved)
 app.post('/:id/pay', (c) => {
   const id = c.req.param('id');
   const res = ctx.db.run('UPDATE "invoices" SET "status" = ? WHERE id = ?', ['paid', id]);
@@ -829,10 +1642,10 @@ app.post('/:id/pay', (c) => {
   "status": "paid",
   "dueDate": "2027-02-15"
 }`,
-        sql: `-- No destructive migration needed; existing "invoices" table reused cleanly.`
+        sql: `-- Zero destructive migration needed; existing "invoices" table reused cleanly.`
       },
       uploads: {
-        method: 'POST', path: '/api/uploads', compileMs: '25.1ms', nativeMs: '0.9ms', status: 201,
+        method: 'POST', path: '/api/uploads', file: 'routes/uploads.ts', compileMs: '24.6ms', nativeMs: '0.85ms', status: 201,
         code: `// .on404/routes/uploads.ts (lossless binary multipart storage)
 app.post('/', async (c) => {
   const form = await c.req.formData();
@@ -866,7 +1679,7 @@ app.post('/', async (c) => {
 );`
       },
       stream: {
-        method: 'GET', path: '/api/invoices/stream', compileMs: '11.4ms', nativeMs: '0.4ms', status: 200,
+        method: 'GET', path: '/api/invoices/stream', file: 'routes/invoices.ts', compileMs: '10.8ms', nativeMs: '0.32ms', status: 200,
         code: `// Live SSE endpoint auto-mounted on every compiled resource
 app.get('/stream', (c) => {
   return ctx.realtime.createSseResponse('invoices', c.req.raw.signal);
@@ -884,7 +1697,7 @@ data: {"id":7,"invoiceNumber":"INV-2040","clientName":"Nebula Labs","status":"pe
         sql: `-- In-memory RealtimeHub pub/sub bus (zero external Redis required in dev or ejected builds).`
       },
       auth: {
-        method: 'POST', path: '/api/auth/signup', compileMs: '22.3ms', nativeMs: '1.1ms', status: 201,
+        method: 'POST', path: '/api/auth/signup', file: 'routes/auth.ts', compileMs: '21.9ms', nativeMs: '1.05ms', status: 201,
         code: `// .on404/routes/auth.ts (zero-config scrypt + HMAC-SHA256 JWT + HttpOnly cookie)
 app.post('/signup', async (c) => {
   const { email, password, name } = await c.req.json();
@@ -937,7 +1750,7 @@ prod-pg/
 └── src/
     ├── db.ts                  # Async pg.Pool connection manager
     ├── migrations/001_init.sql # Auto-translated SERIAL PRIMARY KEY / DEFAULT NOW()
-    └── routes/invoices.ts     # Async $1/$2 parameterized RETURNING * routes`,
+    └── routes/invoices.ts     # Async $1/$2 RETURNING * + preserved /:id/pay & /summary`,
       'fastapi-sqlite': `$ npx on404 eject ./prod-fastapi --target fastapi-sqlite
 
 prod-fastapi/
@@ -949,7 +1762,7 @@ prod-fastapi/
 │   ├── auth.py                # stdlib hashlib.scrypt + HMAC JWT
 │   ├── realtime.py            # asyncio.Queue SSE StreamingResponse
 │   ├── storage.py             # Local UploadFile blob storage
-│   └── routes/invoices.py     # Typed APIRouter CRUD + /stream
+│   └── routes/invoices.py     # Typed APIRouter CRUD + /stream + /:id/pay + /summary
 └── tests/test_api.py          # FastAPI TestClient suite`,
       'fastapi-postgres': `$ npx on404 eject ./prod-fastapi-pg --target fastapi-postgres
 
@@ -965,8 +1778,36 @@ prod-fastapi-pg/
     };
 
     const compiledSet = new Set();
+    const materializedFiles = new Map();
     let currentKey = 'invoices';
     let currentTab = 'code';
+    let compileCount = 0;
+    let nativeCount = 0;
+
+    function highlightCode(raw) {
+      const esc = raw.replace(/[&<>]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[m]));
+      const tokenRe = /(\/\/[^\n]*|--[^\n]*)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|\b(import|type|from|export|function|const|let|return|async|await|if|void|new|CREATE|TABLE|IF|NOT|EXISTS|PRIMARY|KEY|AUTOINCREMENT|SELECT|FROM|INSERT|INTO|UPDATE|SET|WHERE|ORDER|BY|LIMIT|DEFAULT)\b/g;
+      return esc.replace(tokenRe, (match, cmt, str, kw) => {
+        if (cmt) return '<span class="hl-cmt">' + cmt + '</span>';
+        if (str) return '<span class="hl-str">' + str + '</span>';
+        if (kw) return '<span class="hl-kw">' + kw + '</span>';
+        return match;
+      });
+    }
+
+    function renderSimTree() {
+      const el = document.getElementById('sim-files');
+      if (materializedFiles.size === 0) {
+        el.innerHTML = '<div class="t-item" style="color:var(--dim);font-style:italic">(0 files compiled)</div>';
+        return;
+      }
+      const rows = ['<div class="t-item active-file"><span>🗄 dev.db</span><span style="font-size:10px">SQLite</span></div>'];
+      for (const [fname, tag] of materializedFiles.entries()) {
+        const cls = tag === 'HEALED' ? 'healed-file' : 'active-file';
+        rows.push('<div class="t-item ' + cls + '"><span>📄 ' + fname.replace('routes/', '') + '</span><span style="font-size:9.5px">' + tag + '</span></div>');
+      }
+      el.innerHTML = rows.join('');
+    }
 
     function simHit(key) {
       currentKey = key;
@@ -976,14 +1817,25 @@ prod-fastapi-pg/
       const ms = already ? sc.nativeMs : sc.compileMs;
       compiledSet.add(key);
 
+      if (already) {
+        nativeCount++;
+      } else {
+        compileCount++;
+        materializedFiles.set(sc.file, sc.heal ? 'HEALED' : 'NEW');
+      }
+
+      document.getElementById('cnt-compiles').textContent = String(compileCount);
+      document.getElementById('cnt-native').textContent = String(nativeCount);
+      renderSimTree();
+
       const logs = document.getElementById('sim-logs');
       const row = document.createElement('div');
       row.className = 'sim-log';
       row.innerHTML =
-        '<strong>' + sc.method + '</strong>' +
-        '<span>' + sc.path + '</span>' +
+        '<strong style="color:#fff">' + sc.method + '</strong>' +
+        '<span class="sim-path">' + sc.path + '</span>' +
         '<span class="badge ' + source + '">' + source + '</span>' +
-        '<span style="text-align:right;color:' + (source === 'native' ? 'var(--green)' : 'var(--muted)') + '">' + ms + '</span>';
+        '<span style="text-align:right;color:' + (source === 'native' ? 'var(--green)' : 'var(--amber)') + '">' + ms + '</span>';
       logs.prepend(row);
       while (logs.children.length > 7) logs.lastChild.remove();
       renderSimViewer();
@@ -997,11 +1849,14 @@ prod-fastapi-pg/
 
     function renderSimViewer() {
       const sc = SCENARIOS[currentKey];
-      document.getElementById('sim-viewer').textContent = sc[currentTab];
+      document.getElementById('sim-viewer').innerHTML = highlightCode(sc[currentTab]);
     }
 
     function resetSim() {
       compiledSet.clear();
+      materializedFiles.clear();
+      compileCount = 0;
+      nativeCount = 0;
       document.getElementById('sim-logs').innerHTML = '';
       simHit('invoices');
     }
@@ -1020,10 +1875,21 @@ prod-fastapi-pg/
       setTimeout(() => { btn.textContent = old; }, 1600);
     }
 
-    // Boot simulator with initial cold compile + warm native hit
+    // Boot simulator with cold compile + warm 0.18ms native hit
     simHit('invoices');
-    setTimeout(() => simHit('invoices'), 450);
+    setTimeout(() => simHit('invoices'), 480);
     setEject('hono-sqlite');
+
+    // Scroll reveal observer
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      }
+    }, { threshold: 0.08 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
     // Fetch live GitHub stars count
     fetch('https://api.github.com/repos/kishormorol/on404')

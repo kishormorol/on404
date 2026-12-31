@@ -44,7 +44,7 @@ Start an empty HTTP server with **0 routes, 0 schemas, and 0 lines of backend co
 </p>
 
 > Split-screen capture of `npm run demo`: `.on404/routes/invoices.ts` + `dev.db` materialize on the first `404` → reloads drop to **0.18–0.41ms native (0 tokens)** → `POST /api/invoices/7/pay` auto-heals → `/summary` & `?export=csv` → multipart uploads → `on404 eject`.  
-> Try the interactive simulator at **[kishormorol.github.io/on404](https://kishormorol.github.io/on404/)** or grab the 1280p video ([docs/demo.mp4](docs/demo.mp4)).
+> Watch the **voiced walkthrough + interactive simulator** at **[kishormorol.github.io/on404](https://kishormorol.github.io/on404/)** or grab the 720p narrated video ([docs/demo.mp4](docs/demo.mp4) + [docs/demo.vtt](docs/demo.vtt)).
 
 ### Verified Live Local Ollama Benchmark (`qwen2.5-coder:7b` on Apple Silicon)
 

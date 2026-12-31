@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.050 --> 00:00:03.679
+Meet on404: zero routes, zero backend code.
+
+2
+00:00:03.729 --> 00:00:09.039
+On the first 404, it reads your TypeScript types & compiles real Hono + SQLite.
+
+3
+00:00:09.089 --> 00:00:14.283
+Every reload runs natively under 1ms — with zero LLM tokens.
+
+4
+00:00:14.333 --> 00:00:17.641
+Hit /pay, and on404 auto-heals the new endpoint live.
+
+5
+00:00:17.691 --> 00:00:22.376
+SQL summaries, CSV exports, and binary uploads work automatically.
+
+6
+00:00:22.426 --> 00:00:25.554
+Inspect, edit, or lock any route in /_404 Mission Control.
+
+7
+00:00:25.604 --> 00:00:30.720
+Then run `on404 eject` — standalone Hono or FastAPI, zero AI left in production.
