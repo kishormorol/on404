@@ -1,0 +1,52 @@
+{
+  "name": "on404",
+  "version": "0.2.0",
+  "description": "The zero-code dev backend that compiles real Hono + SQLite routes on every 404 — with live SSE, multipart uploads, zero-LLM hot path (<1ms), and standalone eject to Hono/FastAPI + SQLite/Postgres.",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "bin/",
+    "src/",
+    "docs/",
+    "examples/",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "on404",
+    "404",
+    "hono",
+    "sqlite",
+    "backend",
+    "jit",
+    "local-ai",
+    "ollama",
+    "omlx",
+    "json-server",
+    "prototyping"
+  ],
+  "bin": {
+    "on404": "./bin/on404.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "node ./bin/on404.js dev",
+    "demo": "node ./bin/on404.js demo",
+    "test": "node --test test/*.test.ts",
+    "test:live": "node ./scripts/test-live-llm.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.4",
+    "hono": "^4.7.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

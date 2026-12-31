@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="on404 — The backend that doesn't exist until you call it">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#09090b" />
+      <stop offset="100%" stop-color="#111117" />
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1e1e26" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="420" rx="20" fill="url(#bg)" />
+  <rect width="1200" height="420" rx="20" fill="url(#grid)" opacity="0.55" />
+  <rect x="1" y="1" width="1198" height="418" rx="19" fill="none" stroke="#27272a" stroke-width="2" />
+
+  <!-- Top Pill -->
+  <rect x="64" y="46" width="308" height="30" rx="15" fill="#18181f" stroke="#2e2e3a" />
+  <circle cx="84" cy="61" r="5" fill="#10b981" />
+  <text x="98" y="65" fill="#d4d4d8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600">ZERO-CODE JIT DEV BACKEND · HONO + SQLITE</text>
+
+  <!-- Title -->
+  <text x="64" y="152" fill="url(#accent)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="76" font-weight="800" letter-spacing="-3">on404</text>
+  <text x="64" y="196" fill="#fafafa" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="28" font-weight="600">The backend that doesn't exist until you call it.</text>
+  <text x="64" y="230" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="17">Every HTTP 404 writes a real Hono + SQLite route on disk — runs natively in &lt;1ms with 0 LLM calls after compile.</text>
+
+  <!-- Pipeline Flow Cards -->
+  <!-- Card 1: 404 -->
+  <rect x="64" y="268" width="248" height="106" rx="12" fill="#13131a" stroke="#f59e0b" stroke-opacity="0.55" />
+  <text x="84" y="296" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">1. FIRST CALL · 404 CAUGHT</text>
+  <text x="84" y="324" fill="#fafafa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">GET /api/invoices</text>
+  <text x="84" y="352" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Scans frontend TS types</text>
+
+  <path d="M 322 321 L 348 321" stroke="#52525b" stroke-width="2" />
+  <polygon points="348,316 358,321 348,326" fill="#52525b" />
+
+  <!-- Card 2: Compile + Gate -->
+  <rect x="364" y="268" width="268" height="106" rx="12" fill="#13131a" stroke="#a855f7" stroke-opacity="0.55" />
+  <text x="384" y="296" fill="#c084fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">2. COMPILE &amp; VERIFY</text>
+  <text x="384" y="324" fill="#fafafa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">routes/invoices.ts</text>
+  <text x="384" y="352" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Safety gate + :memory: test</text>
+
+  <path d="M 642 321 L 668 321" stroke="#52525b" stroke-width="2" />
+  <polygon points="668,316 678,321 668,326" fill="#52525b" />
+
+  <!-- Card 3: Native -->
+  <rect x="684" y="268" width="224" height="106" rx="12" fill="#13131a" stroke="#10b981" stroke-opacity="0.65" />
+  <text x="704" y="296" fill="#10b981" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">3. CALL #2..∞ · NATIVE</text>
+  <text x="704" y="324" fill="#fafafa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">200 OK · 0.4ms</text>
+  <text x="704" y="352" fill="#10b981" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">0 tokens · $0 · SSE live</text>
+
+  <path d="M 918 321 L 944 321" stroke="#52525b" stroke-width="2" />
+  <polygon points="944,316 954,321 944,326" fill="#52525b" />
+
+  <!-- Card 4: Eject -->
+  <rect x="960" y="268" width="176" height="106" rx="12" fill="#13131a" stroke="#3b82f6" stroke-opacity="0.55" />
+  <text x="978" y="296" fill="#60a5fa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" font-weight="700">4. PRODUCTION</text>
+  <text x="978" y="324" fill="#fafafa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600">on404 eject</text>
+  <text x="978" y="352" fill="#a1a1aa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">Hono / FastAPI + PG</text>
+
+  <!-- Right-side Mini Terminal -->
+  <rect x="740" y="46" width="396" height="184" rx="12" fill="#070709" stroke="#27272a" />
+  <circle cx="760" cy="66" r="5" fill="#ef4444" opacity="0.8" />
+  <circle cx="778" cy="66" r="5" fill="#f59e0b" opacity="0.8" />
+  <circle cx="796" cy="66" r="5" fill="#10b981" opacity="0.8" />
+  <text x="814" y="70" fill="#71717a" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11">terminal</text>
+
+  <text x="760" y="102" fill="#e4e4e7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13">$ npx on404 --src ./web/src</text>
+  <text x="760" y="128" fill="#f59e0b" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">404 GET /api/invoices → compiled (16ms)</text>
+  <text x="760" y="152" fill="#10b981" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">200 GET /api/invoices → native (0.4ms)</text>
+  <text x="760" y="176" fill="#c084fc" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">200 POST /api/invoices/1/pay → healed</text>
+  <text x="760" y="204" fill="#60a5fa" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">✓ /_404 Mission Control · 0 AI on hot path</text>
+</svg>
