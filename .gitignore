@@ -1,5 +1,7 @@
 node_modules/
+dist/
 .on404/
+.on404-demo/
 ejected/
 *.db
 *.db-wal

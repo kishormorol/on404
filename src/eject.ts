@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { On404Database } from './db.ts';
 import type { TableSummary } from './db.ts';
 import { RUNTIME_STUB_TS } from './router.ts';
@@ -16,6 +17,84 @@ export interface EjectResult {
   target: EjectTarget;
   routeCount: number;
   filesWritten: string[];
+  warnings: string[];
+}
+
+interface DetectedSubRoutes {
+  actions: Array<{ method: string; action: string; statusValue: string }>;
+  hasSummary: boolean;
+  otherCustom: string[];
+}
+
+const STANDARD_SUBPATHS = new Set([
+  '/',
+  '/:id',
+  '/stream',
+  '/summary',
+  '/stats',
+  '/overdue',
+  '/paid',
+  '/pending',
+  '/draft',
+  '/signup',
+  '/login',
+  '/me',
+  '/logout',
+  '/publish',
+]);
+
+function readPackageSrc(fileName: string): string {
+  const pkgRoot = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
+  return fs.readFileSync(path.join(pkgRoot, 'src', fileName), 'utf8');
+}
+
+function actionToStatus(action: string): string {
+  const map: Record<string, string> = {
+    pay: 'paid',
+    approve: 'approved',
+    reject: 'rejected',
+    cancel: 'cancelled',
+    archive: 'archived',
+    complete: 'completed',
+    publish: 'published',
+    close: 'closed',
+    reopen: 'open',
+  };
+  return map[action.toLowerCase()] ?? action.toLowerCase();
+}
+
+export function detectCustomSubRoutes(routeCode: string): DetectedSubRoutes {
+  const actions: Array<{ method: string; action: string; statusValue: string }> = [];
+  const seenActions = new Set<string>();
+  const otherCustom: string[] = [];
+  let hasSummary = false;
+
+  const re = /\bapp\.(get|post|put|patch|delete)\s*\(\s*['"]([^'"]+)['"]/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(routeCode)) !== null) {
+    const method = m[1].toUpperCase();
+    const subPath = m[2];
+    if (subPath === '/summary' || subPath === '/stats') {
+      hasSummary = true;
+      continue;
+    }
+    const actionMatch = /^\/:id\/([a-zA-Z0-9_-]+)$/.exec(subPath);
+    if (actionMatch && (method === 'POST' || method === 'PATCH' || method === 'PUT')) {
+      const action = actionMatch[1];
+      const key = `${method}:${action}`;
+      if (!seenActions.has(key)) {
+        seenActions.add(key);
+        actions.push({ method, action, statusValue: actionToStatus(action) });
+      }
+      continue;
+    }
+    if (!STANDARD_SUBPATHS.has(subPath)) {
+      const label = `${method} ${subPath}`;
+      if (!otherCustom.includes(label)) otherCustom.push(label);
+    }
+  }
+
+  return { actions, hasSummary, otherCustom };
 }
 
 export const VALID_EJECT_TARGETS: readonly EjectTarget[] = [
@@ -83,9 +162,14 @@ export class AppDatabase {
 
   run(sql: string, params: unknown[] = []): { changes: number; lastInsertRowid: number | bigint } {
     const res = this.raw.prepare(sql).run(...params);
+    const rawId = res.lastInsertRowid ?? 0;
+    const safeId =
+      typeof rawId === 'bigint' && rawId <= BigInt(Number.MAX_SAFE_INTEGER)
+        ? Number(rawId)
+        : rawId;
     return {
       changes: Number(res.changes ?? 0),
-      lastInsertRowid: res.lastInsertRowid ?? 0,
+      lastInsertRowid: safeId,
     };
   }
 
@@ -145,7 +229,11 @@ export class PostgresDatabase {
 }
 `;
 
-function buildPostgresRouteTs(route: CompiledRouteRecord, table: TableSummary | undefined): string {
+function buildPostgresRouteTs(
+  route: CompiledRouteRecord,
+  table: TableSummary | undefined,
+  custom: DetectedSubRoutes,
+): string {
   if (route.resource === 'auth') {
     return `import type { Hono } from 'hono';
 import type { PgRouteContext } from '../runtime.ts';
@@ -231,14 +319,43 @@ export function register(app: Hono, ctx: PgRouteContext): void {
     .filter((n) => n !== 'id' && n !== 'created_at');
   const colsJson = JSON.stringify(cols.length > 0 ? cols : ['name', 'status']);
   const tbl = route.tableName;
+  const hasStatusCol = cols.includes('status');
+  const noteComment =
+    custom.otherCustom.length > 0
+      ? `// NOTE: Review custom sub-routes ported from dev SQLite route: ${custom.otherCustom.join(', ')}\n`
+      : '';
+  const summaryHandler = custom.hasSummary
+    ? `\n  app.get('/summary', async (c) => {
+    const totalRow = await ctx.db.get<{ total: string }>('SELECT COUNT(*)::text AS total FROM "${tbl}"');
+    return c.json({ total: Number(totalRow?.total ?? 0) });
+  });\n`
+    : '';
+  const actionHandlers = custom.actions
+    .map((a) => {
+      const m = a.method.toLowerCase();
+      if (hasStatusCol) {
+        return `\n  app.${m}('/:id/${a.action}', async (c) => {
+    const updated = await ctx.db.get('UPDATE "${tbl}" SET "status" = $1 WHERE id = $2 RETURNING *', ['${a.statusValue}', c.req.param('id')]);
+    if (!updated) return c.json({ error: '${tbl} record not found' }, 404);
+    ctx.realtime.publish('${tbl}', 'updated', updated);
+    return c.json(updated);
+  });\n`;
+      }
+      return `\n  app.${m}('/:id/${a.action}', async (c) => {
+    const row = await ctx.db.get('SELECT * FROM "${tbl}" WHERE id = $1', [c.req.param('id')]);
+    if (!row) return c.json({ error: '${tbl} record not found' }, 404);
+    return c.json({ ...row, action: '${a.action}', ok: true });
+  });\n`;
+    })
+    .join('');
 
-  return `import type { Hono } from 'hono';
+  return `${noteComment}import type { Hono } from 'hono';
 import type { PgRouteContext } from '../runtime.ts';
 
 const COLUMNS: readonly string[] = ${colsJson};
 
 export function register(app: Hono, ctx: PgRouteContext): void {
-  app.get('/stream', (c) => ctx.realtime.createSseResponse('${tbl}', c.req.raw.signal));
+  app.get('/stream', (c) => ctx.realtime.createSseResponse('${tbl}', c.req.raw.signal));${summaryHandler}
 
   app.get('/', async (c) => {
     const limit = Math.min(Math.max(Number(c.req.query('limit') ?? 100) || 100, 1), 500);
@@ -287,7 +404,7 @@ export function register(app: Hono, ctx: PgRouteContext): void {
     if (res.rowCount === 0) return c.json({ error: '${tbl} record not found' }, 404);
     ctx.realtime.publish('${tbl}', 'deleted', { id: c.req.param('id') });
     return c.json({ deleted: true, id: c.req.param('id') });
-  });
+  });${actionHandlers}
 }
 `;
 }
@@ -296,6 +413,7 @@ function buildFastApiRoutePy(
   route: CompiledRouteRecord,
   table: TableSummary | undefined,
   isPostgres: boolean,
+  custom: DetectedSubRoutes,
 ): string {
   const placeholder = isPostgres ? '%s' : '?';
 
@@ -411,8 +529,41 @@ async def delete_object(object_id: str):
     .filter((n) => n !== 'id' && n !== 'created_at');
   const colListPy = JSON.stringify(cols.length > 0 ? cols : ['name', 'status']);
   const tbl = route.tableName;
+  const hasStatusCol = cols.includes('status');
+  const noteComment =
+    custom.otherCustom.length > 0
+      ? `# NOTE: Review custom sub-routes ported from dev SQLite route: ${custom.otherCustom.join(', ')}\n`
+      : '';
+  const summaryRoutePy = custom.hasSummary
+    ? `\n\n@router.get("/summary")
+def summary_${tbl}():
+    row = db.query_one('SELECT COUNT(*) AS total FROM "${tbl}"')
+    return {"total": int(row["total"]) if row else 0}`
+    : '';
+  const actionRoutesPy = custom.actions
+    .map((a) => {
+      const m = a.method.toLowerCase();
+      const fn = `action_${tbl}_${a.action.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+      if (hasStatusCol) {
+        return `\n\n@router.${m}("/{item_id}/${a.action}")
+async def ${fn}(item_id: int):
+    changed = db.execute('UPDATE "${tbl}" SET "status" = ${placeholder} WHERE id = ${placeholder}', ("${a.statusValue}", item_id))
+    if changed == 0:
+        raise HTTPException(status_code=404, detail="${tbl} record not found")
+    updated = db.query_one('SELECT * FROM "${tbl}" WHERE id = ${placeholder}', (item_id,))
+    await realtime.publish("${tbl}", "updated", updated)
+    return updated`;
+      }
+      return `\n\n@router.${m}("/{item_id}/${a.action}")
+def ${fn}(item_id: int):
+    row = db.query_one('SELECT * FROM "${tbl}" WHERE id = ${placeholder}', (item_id,))
+    if not row:
+        raise HTTPException(status_code=404, detail="${tbl} record not found")
+    return {**row, "action": "${a.action}", "ok": True}`;
+    })
+    .join('');
 
-  return `from fastapi import APIRouter, HTTPException, Query
+  return `${noteComment}from fastapi import APIRouter, HTTPException, Query
 from app.db import db
 from app.realtime import realtime
 
@@ -422,7 +573,7 @@ COLUMNS = ${colListPy}
 
 @router.get("/stream")
 async def stream_${tbl}():
-    return realtime.sse_response("${tbl}")
+    return realtime.sse_response("${tbl}")${summaryRoutePy}
 
 
 @router.get("")
@@ -477,7 +628,7 @@ async def delete_${tbl}(item_id: int):
     if changed == 0:
         raise HTTPException(status_code=404, detail="${tbl} record not found")
     await realtime.publish("${tbl}", "deleted", {"id": item_id})
-    return {"deleted": True, "id": item_id}
+    return {"deleted": True, "id": item_id}${actionRoutesPy}
 `;
 }
 
@@ -485,6 +636,7 @@ function writeFastApiProject(
   write: (rel: string, content: string) => void,
   routes: CompiledRouteRecord[],
   tablesByName: Map<string, TableSummary>,
+  customByRouteId: Map<string, DetectedSubRoutes>,
   schemaSql: string,
   isPostgres: boolean,
 ): void {
@@ -762,7 +914,8 @@ db = SqliteDB()
   const testFuncs: string[] = [];
 
   for (const r of routes) {
-    const pyCode = buildFastApiRoutePy(r, tablesByName.get(r.tableName), isPostgres);
+    const custom = customByRouteId.get(r.id) ?? { actions: [], hasSummary: false, otherCustom: [] };
+    const pyCode = buildFastApiRoutePy(r, tablesByName.get(r.tableName), isPostgres, custom);
     write(`app/routes/${r.resource}.py`, pyCode);
     imports.push(`from app.routes.${r.resource} import router as ${r.resource}_router`);
     includes.push(`app.include_router(${r.resource}_router)`);
@@ -924,15 +1077,38 @@ export function ejectProject(opts: EjectOptions): EjectResult {
     schemaSql = routes.map((r) => r.migrationSql).filter(Boolean).join('\n\n');
   }
 
+  const warnings: string[] = [];
+  const customByRouteId = new Map<string, DetectedSubRoutes>();
+  for (const r of routes) {
+    const srcFile = fs.existsSync(r.filePath)
+      ? r.filePath
+      : path.join(dataDir, 'routes', r.fileName);
+    const code = fs.existsSync(srcFile) ? fs.readFileSync(srcFile, 'utf8') : '';
+    const detected = detectCustomSubRoutes(code);
+    customByRouteId.set(r.id, detected);
+    if (target !== 'hono-sqlite' && detected.otherCustom.length > 0) {
+      warnings.push(
+        `Route "${r.basePath}" has custom sub-route(s) (${detected.otherCustom.join(', ')}) — review generated ${target} route file.`,
+      );
+    }
+  }
+
   // FastAPI targets (Python + SQLite or PostgreSQL)
   if (target === 'fastapi-sqlite' || target === 'fastapi-postgres') {
-    writeFastApiProject(write, routes, tablesByName, schemaSql, target === 'fastapi-postgres');
-    return { outDir, target, routeCount: routes.length, filesWritten };
+    writeFastApiProject(
+      write,
+      routes,
+      tablesByName,
+      customByRouteId,
+      schemaSql,
+      target === 'fastapi-postgres',
+    );
+    return { outDir, target, routeCount: routes.length, filesWritten, warnings };
   }
 
   // Shared standalone helpers for Hono targets
-  const authSrc = fs.readFileSync(new URL('./auth.ts', import.meta.url), 'utf8');
-  const realtimeSrc = fs.readFileSync(new URL('./realtime.ts', import.meta.url), 'utf8');
+  const authSrc = readPackageSrc('auth.ts');
+  const realtimeSrc = readPackageSrc('realtime.ts');
   write('src/auth.ts', authSrc);
   write('src/realtime.ts', realtimeSrc);
 
@@ -1024,7 +1200,8 @@ export interface PgRouteContext {
     const imports: string[] = [];
     const mounts: string[] = [];
     for (const r of routes) {
-      write(`src/routes/${r.fileName}`, buildPostgresRouteTs(r, tablesByName.get(r.tableName)));
+      const custom = customByRouteId.get(r.id) ?? { actions: [], hasSummary: false, otherCustom: [] };
+      write(`src/routes/${r.fileName}`, buildPostgresRouteTs(r, tablesByName.get(r.tableName), custom));
       imports.push(`import { register as register_${r.resource} } from './routes/${r.fileName}';`);
       mounts.push(`  const ${r.resource}App = new Hono();\n  register_${r.resource}(${r.resource}App, ctx);\n  app.route('${r.basePath}', ${r.resource}App);`);
     }
@@ -1032,6 +1209,8 @@ export interface PgRouteContext {
     write(
       'src/index.ts',
       `import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -1062,7 +1241,7 @@ ${mounts.join('\n\n')}
   return { app, db };
 }
 
-const isMain = import.meta.url === \`file://\${process.argv[1]}\`;
+const isMain = process.argv[1] ? import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href : false;
 if (isMain) {
   const port = Number(process.env.PORT || 3000);
   createApp().then(({ app }) => {
@@ -1137,13 +1316,14 @@ docker compose up --build
 \`\`\`
 `,
     );
-    return { outDir, target, routeCount: routes.length, filesWritten };
+    return { outDir, target, routeCount: routes.length, filesWritten, warnings };
   }
 
   // Default target: hono-sqlite
-  const storageSrc = fs
-    .readFileSync(new URL('./storage.ts', import.meta.url), 'utf8')
-    .replace("import type { On404Database } from './db.ts';", "import type { AppDatabase as On404Database } from './db.ts';");
+  const storageSrc = readPackageSrc('storage.ts').replace(
+    "import type { On404Database } from './db.ts';",
+    "import type { AppDatabase as On404Database } from './db.ts';",
+  );
   write('src/db.ts', STANDALONE_SQLITE_DB_TS);
   write('src/storage.ts', storageSrc);
   write('src/runtime.ts', RUNTIME_STUB_TS);
@@ -1173,6 +1353,8 @@ docker compose up --build
   }
 
   const indexTs = `import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
@@ -1202,7 +1384,7 @@ ${mounts.join('\n\n')}
   return { app, db };
 }
 
-const isMain = import.meta.url === \`file://\${process.argv[1]}\`;
+const isMain = process.argv[1] ? import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href : false;
 if (isMain) {
   const port = Number(process.env.PORT || 3000);
   const { app } = createApp();
@@ -1279,5 +1461,5 @@ npm start
 `,
   );
 
-  return { outDir, target, routeCount: routes.length, filesWritten };
+  return { outDir, target, routeCount: routes.length, filesWritten, warnings };
 }

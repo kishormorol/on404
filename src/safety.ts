@@ -34,9 +34,8 @@ const FORBIDDEN_IMPORT_MODULES = [
   'node:https',
 ];
 
-const ALLOWED_IMPORTS = new Set([
+const ALLOWED_TYPE_IMPORTS = new Set([
   'hono',
-  'hono/cookie',
   '../runtime.ts',
   '../runtime.js',
 ]);
@@ -47,8 +46,15 @@ const FORBIDDEN_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /\bFunction\s*\(/, reason: 'Dynamic Function() construction is forbidden' },
   { pattern: /\brequire\s*\(/, reason: 'Dynamic require() is forbidden; use static ESM imports' },
   { pattern: /\bimport\s*\(/, reason: 'Dynamic import() is forbidden in compiled routes' },
-  { pattern: /\bprocess\s*\.\s*(exit|kill|env|binding|dlopen|chdir)\b/, reason: 'Direct process control or process.env access is forbidden in compiled routes' },
-  { pattern: /\bglobalThis\s*\.\s*process\b/, reason: 'Accessing globalThis.process is forbidden' },
+  { pattern: /\bimport\s*\.\s*meta\b/, reason: 'Access to import.meta is forbidden in compiled routes' },
+  { pattern: /\bfetch\s*\(/, reason: 'Outbound fetch() is forbidden in compiled routes (prevents SSRF/exfiltration)' },
+  { pattern: /\bnew\s+WebSocket\s*\(/, reason: 'Outbound WebSocket connections are forbidden in compiled routes' },
+  { pattern: /\bXMLHttpRequest\b/, reason: 'Outbound XMLHttpRequest is forbidden in compiled routes' },
+  { pattern: /\bprocess\s*\.\s*(exit|kill|env|binding|dlopen|chdir|mainModule)\b/, reason: 'Direct process control or process.env access is forbidden in compiled routes' },
+  { pattern: /\bprocess\s*\[/, reason: 'Bracket property access on process is forbidden in compiled routes' },
+  { pattern: /\b(globalThis|global|self)\s*\.\s*(process|eval|Function|fetch|require|Bun|Deno|WebSocket)\b/, reason: 'Direct global runtime escape is forbidden in compiled routes' },
+  { pattern: /\b(globalThis|global|self)\s*\[/, reason: 'Dynamic bracket lookup on global objects is forbidden in compiled routes' },
+  { pattern: /\bReflect\s*\./, reason: 'Reflect API is forbidden in compiled routes' },
   { pattern: /\bBun\s*\.\s*(spawn|spawnSync|write|file|env)\b/, reason: 'Direct Bun shell/filesystem/env access is forbidden' },
   { pattern: /\bDeno\s*\.\s*(run|Command|env|writeTextFile|remove)\b/, reason: 'Direct Deno shell/filesystem/env access is forbidden' },
   { pattern: /\b(execSync|execFile|spawnSync)\s*\(/, reason: 'Shell execution helpers are forbidden' },
@@ -58,6 +64,7 @@ const FORBIDDEN_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
 const FORBIDDEN_SQL_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /\bATTACH\s+DATABASE\b/i, reason: 'ATTACH DATABASE is forbidden in SQL migrations' },
   { pattern: /\bLOAD_EXTENSION\b/i, reason: 'LOAD_EXTENSION is forbidden in SQL migrations' },
+  { pattern: /\bVACUUM\s+INTO\b/i, reason: 'VACUUM INTO is forbidden in SQL migrations' },
   { pattern: /\bPRAGMA\s+writable_schema\b/i, reason: 'PRAGMA writable_schema is forbidden' },
   { pattern: /\bDROP\s+TABLE\s+IF\s+EXISTS\s+_on404_/i, reason: 'Modifying internal _on404_ tables is forbidden' },
   { pattern: /\bDELETE\s+FROM\s+_on404_/i, reason: 'Deleting from internal _on404_ tables is forbidden' },
@@ -78,15 +85,38 @@ export function checkRouteCodeSafety(code: string): SafetyCheckResult {
 
   const cleaned = stripComments(code);
 
-  // Validate all static import statements
-  const importRegex = /\bimport\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
+  // Validate all static import and re-export statements (strict syntax to avoid matching "from" inside code/SQL)
+  const sideEffectImportRe = /\bimport\s+['"]([^'"]+)['"]/g;
   let match: RegExpExecArray | null;
-  while ((match = importRegex.exec(cleaned)) !== null) {
-    const specifier = match[1];
+  while ((match = sideEffectImportRe.exec(cleaned)) !== null) {
+    violations.push(`Side-effect import "${match[1]}" is forbidden in compiled routes`);
+  }
+
+  const staticImportRe =
+    /\bimport\s+(type\s+)?(?:\*\s+as\s+[A-Za-z_$][\w$]*|\{[^}]*\}|[A-Za-z_$][\w$]*(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*))?)\s+from\s+['"]([^'"]+)['"]/g;
+  while ((match = staticImportRe.exec(cleaned)) !== null) {
+    const [, typeKw, specifier] = match;
     if (FORBIDDEN_IMPORT_MODULES.includes(specifier)) {
       violations.push(`Forbidden module import: "${specifier}"`);
-    } else if (!ALLOWED_IMPORTS.has(specifier)) {
-      violations.push(`Disallowed import "${specifier}" (allowed: ${Array.from(ALLOWED_IMPORTS).join(', ')})`);
+    } else if (!ALLOWED_TYPE_IMPORTS.has(specifier)) {
+      violations.push(
+        `Disallowed import "${specifier}" (only type-only imports from ${Array.from(ALLOWED_TYPE_IMPORTS).join(', ')} are allowed)`,
+      );
+    } else if (!typeKw) {
+      violations.push(
+        `Runtime import from "${specifier}" is disallowed; use \`import type\` so routes execute with zero local node_modules dependencies`,
+      );
+    }
+  }
+
+  const reExportRe =
+    /\bexport\s+(?:type\s+)?(?:\*(?:\s+as\s+[A-Za-z_$][\w$]*)?|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/g;
+  while ((match = reExportRe.exec(cleaned)) !== null) {
+    const specifier = match[1];
+    if (FORBIDDEN_IMPORT_MODULES.includes(specifier)) {
+      violations.push(`Forbidden module re-export: "${specifier}"`);
+    } else {
+      violations.push(`Module re-export from "${specifier}" is forbidden in compiled routes`);
     }
   }
 

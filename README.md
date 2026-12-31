@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://kishormorol.github.io/on404/"><img src="https://img.shields.io/badge/live%20site-kishormorol.github.io%2Fon404-10b981?style=flat-square" alt="Live Site" /></a>
   <a href="https://github.com/kishormorol/on404/actions/workflows/ci.yml"><img src="https://github.com/kishormorol/on404/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/kishormorol/on404/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-f59e0b?style=flat-square" alt="Release v0.3.0" /></a>
+  <a href="https://github.com/kishormorol/on404/releases/tag/v0.4.0"><img src="https://img.shields.io/badge/release-v0.4.0-f59e0b?style=flat-square" alt="Release v0.4.0" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.18%20%7C%20bun-10b981?style=flat-square" alt="Node 22.18+ or Bun" />
   <img src="https://img.shields.io/badge/runtime%20deps-2%20(hono)-a855f7?style=flat-square" alt="2 runtime dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
@@ -126,7 +126,8 @@ Frontend calls GET /api/invoices (or POST /api/uploads, or EventSource /api/invo
 | **Multipart File Uploads** | `POST /api/uploads` (`multipart/form-data` or bytes) | Lossless binary storage in `.on404/storage/blobs/` with SHA-256 `ETag` & 25 MiB cap |
 | **Zero-Config Auth** | `POST /api/auth/signup`, `/login`, `GET /me`, `/logout` | `scrypt` password hashing + HMAC-SHA256 JWT + `HttpOnly` cookies |
 | **Schema Drift & Sub-Route Healing** | Send a new column or action (`POST /api/invoices/1/pay`) | Runs `ALTER TABLE ADD COLUMN` or adds handler without losing existing rows |
-| **Static Safety Gate** | Runs on every compile & manual dashboard edit | Blocks `child_process`, `fs`, `eval`, `Function`, `process.env`, `ATTACH DATABASE` |
+| **Static Safety Gate** | Runs on every compile & manual dashboard edit | Blocks `child_process`, `fs`, `fetch()` (SSRF), `WebSocket`, `eval`, `Function`, `process.env`/bracket escapes, `import.meta`, `ATTACH DATABASE`, and `VACUUM INTO` *(dev-time guardrail; compiler is stripped on `eject`)* |
+| **Live Frontend X-Ray** | Auto-rescans `--src` on every cold `404` / heal | Add new TypeScript interfaces in your editor without restarting `on404` |
 | **Stampede Protection** | 6 simultaneous `fetch()` calls on page load | Per-resource promise coalescing + serialized atomic SQLite migration queue |
 | **Route Freezing** | Click `🔒 Lock` in `/_404` Mission Control | Prevents any automatic healing or refining on hand-edited routes |
 
@@ -190,7 +191,8 @@ Options:
 
 ```bash
 npm run typecheck    # strict tsc --noEmit
-npm test             # 25 unit, HTTP provider, SSE, upload, and 4-target eject tests
+npm run build        # compiles dist/*.js + dist/*.d.ts for npm / npx execution
+npm test             # 27 tests across 9 suites (CI verified on Linux + Windows Node 22/24/25 + Bun)
 npm run test:live    # optional live check against active Ollama / oMLX / cloud key
 ```
 

@@ -494,7 +494,7 @@
     <div class="wrap nav-inner">
       <a class="brand" href="#">
         <span class="logo-pill">on404</span>
-        <span>v0.3.0</span>
+        <span>v0.4.0</span>
       </a>
       <div class="nav-links">
         <a href="#simulator">Try Simulator</a>
@@ -528,7 +528,7 @@
       <div class="hero-actions">
         <a class="btn primary" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">★ Star kishormorol/on404</a>
         <a class="btn" href="#simulator">Try Interactive 404 Simulator ↓</a>
-        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.3.0" target="_blank" rel="noopener">Release v0.3.0 ↗</a>
+        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.4.0" target="_blank" rel="noopener">Release v0.4.0 ↗</a>
       </div>
 
       <div class="cmd-box">
@@ -622,13 +622,13 @@
       <div class="cards">
         <div class="card">
           <span class="card-tag">01 · FRONTEND X-RAY</span>
-          <h3>Reads your TypeScript types first</h3>
-          <p>Before compiling a 404, <code>on404</code> scans <code>--src</code> for interfaces, <code>fetch()</code> URL templates (<code>/api/invoices/${id}</code>), and payloads so your UI gets exact field names on call #1.</p>
+          <h3>Reads your TypeScript types live</h3>
+          <p>On every cold <code>404</code>, <code>on404</code> auto-rescans <code>--src</code> for interfaces, <code>fetch()</code> URL templates (<code>/api/invoices/${id}</code>), and payloads so newly added UI types work with zero restarts.</p>
         </div>
         <div class="card">
           <span class="card-tag">02 · 3-STAGE SAFETY GATE</span>
           <h3>Never blindly runs generated code</h3>
-          <p>Static AST checks block <code>child_process</code>, <code>fs</code>, <code>eval</code>, <code>process.env</code>, and <code>ATTACH DATABASE</code>, then smoke-test the route against an ephemeral <code>:memory:</code> SQLite clone before mounting.</p>
+          <p>Static checks block <code>child_process</code>, <code>fs</code>, SSRF <code>fetch()</code>, <code>WebSocket</code>, <code>eval</code>, bracket escapes, <code>ATTACH DATABASE</code>, and <code>VACUUM INTO</code>, then smoke-test in an ephemeral <code>:memory:</code> SQLite clone.</p>
         </div>
         <div class="card">
           <span class="card-tag">03 · STAMPEDE SAFE</span>
@@ -648,7 +648,7 @@
         <div class="card">
           <span class="card-tag">06 · MISSION CONTROL /_404</span>
           <h3>Inspect, edit, lock, and explore</h3>
-          <p>Built-in dark-mode dashboard with live SSE compile feed, TypeScript route editor, <code>🔒 Lock</code> freeze toggle, SQLite table viewer, object browser, and <code>/_404/docs</code> API Explorer.</p>
+          <p>Built-in dark-mode dashboard with live SSE compile feed, TypeScript route editor, <code>🔒 Lock</code> freeze toggle, SQLite table viewer, object browser, and interactive <code>GET/POST/PATCH/DELETE</code> API Explorer at <code>/_404/docs</code>.</p>
         </div>
       </div>
     </div>

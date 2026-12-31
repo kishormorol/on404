@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { ejectProject, VALID_EJECT_TARGETS } from './eject.ts';
 import { createOn404Server } from './server.ts';
@@ -74,7 +75,7 @@ ${c.bold('Options:')}
   --src <dir>                    Frontend directory for Frontend X-Ray type scanning
   --prefix <path>                API prefix to compile on 404 (default: /api)
   --data <dir>                   State & routes directory (default: ./.on404)
-  --provider <kind>              Force compiler: ollama|omlx|lmstudio|anthropic|openai|gemini|claude-cli|codex-cli|heuristic
+  --provider <kind>              Force compiler: ollama|omlx|lmstudio|llamacpp|anthropic|openai|gemini|claude-cli|codex-cli|heuristic
   --model <name>                 Override LLM model name
   --target <target>              Eject target: ${VALID_EJECT_TARGETS.join('|')} (default: hono-sqlite)
   --no-heal                      Disable automatic 500/subroute self-healing
@@ -127,6 +128,12 @@ export async function runCli(argv: string[]): Promise<void> {
     console.log(
       `\n${c.green('✓')} Ejected ${c.bold(String(res.routeCount))} compiled route(s) [${c.amber(res.target)}] to ${c.cyan(res.outDir)}`,
     );
+    if (res.warnings.length > 0) {
+      console.log(c.amber('  Notes:'));
+      for (const w of res.warnings) {
+        console.log(`    • ${w}`);
+      }
+    }
     console.log(c.dim('  Zero on404 or LLM dependency remains. Next:'));
     console.log(`    cd ${path.relative(process.cwd(), res.outDir) || res.outDir}`);
     if (res.target.startsWith('fastapi')) {
@@ -140,7 +147,7 @@ export async function runCli(argv: string[]): Promise<void> {
   }
 
   const isDemo = command === 'demo';
-  const pkgRoot = path.resolve(path.dirname(new URL('../package.json', import.meta.url).pathname));
+  const pkgRoot = path.dirname(fileURLToPath(new URL('../package.json', import.meta.url)));
   const demoDir = path.join(pkgRoot, 'examples', 'invoice-app');
 
   const autoSrc = fs.existsSync(path.join(process.cwd(), 'src'))

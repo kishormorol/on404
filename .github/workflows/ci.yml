@@ -6,11 +6,14 @@ on:
   pull_request:
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  node:
+    name: Node ${{ matrix.node-version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [24, 25]
+        os: [ubuntu-latest, windows-latest]
+        node-version: [22, 24, 25]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,4 +22,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run build
       - run: npm test
+
+  bun:
+    name: Bun (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install
+      - run: bun run build
+      - run: bun ./bin/on404.js --version
+      - name: Smoke test on404 with native bun:sqlite
+        run: |
+          bun -e "
+            import fs from 'node:fs';
+            import os from 'node:os';
+            import path from 'node:path';
+            import { createOn404Server, ejectProject } from './dist/index.js';
+            const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'on404-bun-'));
+            const dataDir = path.join(tmp, '.on404');
+            const srv = await createOn404Server({ dataDir, srcDir: './examples/invoice-app/src', provider: 'heuristic' });
+            const r1 = await srv.app.fetch(new Request('http://bun.local/api/invoices'));
+            if (r1.status !== 200 || r1.headers.get('X-On404-Source') !== 'compiled') throw new Error('cold compile failed');
+            const r2 = await srv.app.fetch(new Request('http://bun.local/api/invoices'));
+            if (r2.status !== 200 || r2.headers.get('X-On404-Source') !== 'native') throw new Error('native hit failed');
+            srv.close();
+            const ej = ejectProject({ dataDir, outDir: path.join(tmp, 'out') });
+            if (ej.routeCount !== 1) throw new Error('eject failed');
+            fs.rmSync(tmp, { recursive: true, force: true });
+            console.log('Bun + bun:sqlite smoke test passed!');
+          "

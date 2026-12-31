@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HeuristicSynthesizer } from '../src/provider.ts';
 import { createOn404Server } from '../src/server.ts';
 import type { CodeSynthesizer, CompileArtifact, SynthesisInput } from '../src/types.ts';
@@ -12,7 +13,7 @@ function makeTempDir(prefix: string): string {
 }
 
 describe('on404 JIT compiler & server end-to-end', () => {
-  const exampleSrc = path.resolve(new URL('../examples/invoice-app/src', import.meta.url).pathname);
+  const exampleSrc = fileURLToPath(new URL('../examples/invoice-app/src', import.meta.url));
 
   test('compiles on first 404 from Frontend X-Ray, serves native on 2nd call, supports CRUD, sub-action heal, schema drift heal, and persists across restarts', async () => {
     const dataDir = makeTempDir('on404-e2e-');
@@ -185,10 +186,16 @@ describe('on404 JIT compiler & server end-to-end', () => {
       );
       assert.equal(refineRes.status, 400);
 
-      // OpenAPI spec contains /api/invoices
+      // OpenAPI spec contains /api/invoices and current package version
       const oasRes = await server.app.fetch(new Request('http://test.local/_404/openapi.json'));
-      const oas = (await oasRes.json()) as { paths: Record<string, unknown> };
+      const oas = (await oasRes.json()) as { info: { version: string }; paths: Record<string, unknown> };
       assert.ok('/api/invoices' in oas.paths);
+      assert.equal(oas.info.version, '0.4.0');
+
+      // API Explorer supports interactive POST/PATCH/DELETE payloads
+      const docsHtml = await (await server.app.fetch(new Request('http://test.local/_404/docs'))).text();
+      assert.ok(docsHtml.includes('body-in'));
+      assert.ok(docsHtml.includes("Try ' + esc(upper)"));
     } finally {
       server.close();
     }
@@ -306,6 +313,34 @@ describe('on404 JIT compiler & server end-to-end', () => {
     } finally {
       server.close();
       fs.rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  test('auto-rescans Frontend X-Ray on cold 404 when new TS interfaces are added live', async () => {
+    const tmpRoot = makeTempDir('on404-live-xray-');
+    const srcDir = path.join(tmpRoot, 'src');
+    const dataDir = path.join(tmpRoot, '.on404');
+    fs.mkdirSync(srcDir, { recursive: true });
+
+    const server = await createOn404Server({ dataDir, srcDir, provider: 'heuristic' });
+    try {
+      // Write a brand-new TypeScript interface AFTER server startup
+      fs.writeFileSync(
+        path.join(srcDir, 'types.ts'),
+        `export interface Shipment {\n  id: number;\n  trackingCode: string;\n  weightGrams: number;\n  status: string;\n}\n`,
+        'utf8',
+      );
+
+      const res = await server.app.fetch(new Request('http://test.local/api/shipments'));
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('X-On404-Source'), 'compiled');
+      const rows = (await res.json()) as Array<Record<string, unknown>>;
+      assert.ok(rows.length > 0);
+      assert.ok('trackingCode' in rows[0], 'should pick up newly added trackingCode field without restart');
+      assert.ok('weightGrams' in rows[0], 'should pick up newly added weightGrams field without restart');
+    } finally {
+      server.close();
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
 });

@@ -398,11 +398,12 @@ export function renderDashboardHtml(): string {
       const totalSubs = (state.realtimeChannels || []).reduce((acc, ch) => acc + ch.subscribers, 0);
       document.getElementById('pill-sse').innerHTML = 'SSE: <strong>' + totalSubs + ' sub(s)</strong>';
 
+      const apiPrefix = (state.config?.apiPrefix || '/api').replace(/\/+$/, '');
       const oList = document.getElementById('objects-list');
       oList.innerHTML = !(state.objects && state.objects.length)
         ? '<div class="empty">0 uploaded files</div>'
         : state.objects.map(o =>
-            '<a class="item" style="display:block;text-decoration:none;color:inherit" href="/api/' + esc(o.bucket) + '/' + esc(o.id) + '" target="_blank">' +
+            '<a class="item" style="display:block;text-decoration:none;color:inherit" href="' + esc(apiPrefix) + '/' + esc(o.bucket) + '/' + esc(o.id) + '" target="_blank">' +
               '<div class="item-top"><span>' + esc(o.filename) + '</span><span>' + Math.max(1, Math.round(o.sizeBytes / 1024)) + 'KB</span></div>' +
               '<div class="item-sub"><span>' + esc(o.contentType) + '</span><span>' + esc(o.bucket) + '</span></div>' +
             '</a>'
@@ -578,8 +579,12 @@ export function renderApiDocsHtml(): string {
     .m.post { background:rgba(16,185,129,0.2); color:var(--green); }
     .m.patch { background:rgba(245,158,11,0.2); color:var(--amber); }
     .m.delete { background:rgba(239,68,68,0.2); color:var(--red); }
-    button { background:#18181c; color:var(--text); border:1px solid var(--border); padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; margin-left:auto; }
-    pre { background:#070709; border:1px solid var(--border); border-radius:8px; padding:10px; font-family:var(--mono); font-size:12px; overflow:auto; max-height:240px; display:none; }
+    button { background:#18181c; color:var(--text); border:1px solid var(--border); padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:600; }
+    button:hover { border-color:var(--green); }
+    .try-row { display:flex; gap:8px; align-items:center; margin-top:10px; }
+    .try-row input { flex:1; background:#070709; border:1px solid var(--border); color:var(--text); padding:6px 9px; border-radius:6px; font-family:var(--mono); font-size:12px; }
+    textarea.body-in { width:100%; min-height:64px; margin-top:8px; background:#070709; border:1px solid var(--border); color:var(--text); padding:8px; border-radius:6px; font-family:var(--mono); font-size:12px; resize:vertical; }
+    pre { background:#070709; border:1px solid var(--border); border-radius:8px; padding:10px; font-family:var(--mono); font-size:12px; overflow:auto; max-height:260px; display:none; margin:10px 0 0; }
     a { color:var(--green); text-decoration:none; font-family:var(--mono); font-size:12px; }
   </style>
 </head>
@@ -593,6 +598,9 @@ export function renderApiDocsHtml(): string {
   </header>
   <div id="ops">Loading OpenAPI spec...</div>
   <script>
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
     async function load() {
       const spec = await (await fetch('/_404/openapi.json')).json();
       const root = document.getElementById('ops');
@@ -605,24 +613,49 @@ export function renderApiDocsHtml(): string {
       let idx = 0;
       for (const [p, methods] of entries) {
         for (const [m, info] of Object.entries(methods)) {
-          const id = 'out-' + (idx++);
+          const i = idx++;
+          const outId = 'out-' + i;
+          const pathId = 'path-' + i;
+          const bodyId = 'body-' + i;
           const samplePath = p.replace('{id}', '1');
+          const upper = m.toUpperCase();
+          const canTry = !p.endsWith('/stream');
+          const hasBody = upper === 'POST' || upper === 'PATCH' || upper === 'PUT';
           html += '<div class="ep"><div class="ep-head">' +
-            '<span class="m ' + m + '">' + m + '</span>' +
-            '<strong>' + p + '</strong>' +
-            '<span style="color:var(--muted)">' + (info.summary || '') + '</span>' +
-            (m === 'get' && !p.endsWith('/stream') ? '<button onclick="tryIt(\\'' + samplePath + '\\', \\'' + id + '\\')">Try GET</button>' : '') +
-            '</div><pre id="' + id + '"></pre></div>';
+            '<span class="m ' + esc(m) + '">' + esc(upper) + '</span>' +
+            '<strong>' + esc(p) + '</strong>' +
+            '<span style="color:var(--muted)">' + esc(info.summary || '') + '</span>' +
+            '</div>' +
+            (canTry
+              ? '<div class="try-row">' +
+                  '<input id="' + pathId + '" value="' + esc(samplePath) + '" />' +
+                  '<button onclick="tryIt(\\'' + upper + '\\', \\'' + pathId + '\\', \\'' + (hasBody ? bodyId : '') + '\\', \\'' + outId + '\\')">Try ' + esc(upper) + '</button>' +
+                '</div>' +
+                (hasBody ? '<textarea class="body-in" id="' + bodyId + '" placeholder=\\'{"name":"Example","status":"active"}\\'></textarea>' : '')
+              : '') +
+            '<pre id="' + outId + '"></pre></div>';
         }
       }
       root.innerHTML = html;
     }
-    async function tryIt(path, outId) {
+    async function tryIt(method, pathId, bodyId, outId) {
+      const targetPath = document.getElementById(pathId).value.trim();
       const el = document.getElementById(outId);
       el.style.display = 'block';
-      el.textContent = 'Requesting ' + path + '...';
-      const res = await fetch(path);
-      el.textContent = 'HTTP ' + res.status + ' (' + (res.headers.get('X-On404-Source') || 'http') + ', ' + (res.headers.get('X-On404-Ms') || '?') + 'ms)\\n\\n' + await res.text();
+      el.textContent = method + ' ' + targetPath + '...';
+      const init = { method, headers: {} };
+      if (bodyId) {
+        const raw = document.getElementById(bodyId).value.trim();
+        if (raw) {
+          init.headers['content-type'] = 'application/json';
+          init.body = raw;
+        }
+      }
+      const res = await fetch(targetPath, init);
+      const text = await res.text();
+      let formatted = text;
+      try { formatted = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+      el.textContent = 'HTTP ' + res.status + ' (' + (res.headers.get('X-On404-Source') || 'http') + ', ' + (res.headers.get('X-On404-Ms') || '?') + 'ms)\\n\\n' + formatted;
     }
     load();
   </script>

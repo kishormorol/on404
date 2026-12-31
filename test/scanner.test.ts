@@ -1,11 +1,11 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { findFrontendHintsForResource, scanFrontendSource } from '../src/scanner.ts';
 
 describe('Frontend X-Ray scanner', () => {
   test('extracts TypeScript interfaces, SQL types, and dynamic fetch patterns from example app', () => {
-    const srcDir = path.resolve(new URL('../examples/invoice-app/src', import.meta.url).pathname);
+    const srcDir = fileURLToPath(new URL('../examples/invoice-app/src', import.meta.url));
     const ctx = scanFrontendSource(srcDir, '/api');
 
     assert.equal(ctx.scannedFiles, 2);

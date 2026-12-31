@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { On404Database } from '../src/db.ts';
 import { createOn404Server } from '../src/server.ts';
 import { LocalObjectStorage } from '../src/storage.ts';
@@ -24,7 +25,7 @@ async function readChunkText(
 }
 
 describe('realtime SSE streaming & multipart object storage', () => {
-  const exampleSrc = path.resolve(new URL('../examples/invoice-app/src', import.meta.url).pathname);
+  const exampleSrc = fileURLToPath(new URL('../examples/invoice-app/src', import.meta.url));
 
   test('streams live SSE created/updated events when CRUD mutations happen', async () => {
     const dataDir = makeTempDir('on404-sse-');
