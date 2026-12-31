@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>on404 — The backend that doesn't exist until you call it</title>
+  <meta name="description" content="Start an empty HTTP server with 0 routes and 0 backend code. Every 404 reads your frontend TypeScript types, compiles real Hono + SQLite routes on disk, runs natively in <1ms with 0 LLM calls, and ejects straight to production." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://kishormorol.github.io/on404/" />
+  <meta property="og:title" content="on404 — The backend that doesn't exist until you call it" />
+  <meta property="og:description" content="Every HTTP 404 writes a real Hono + SQLite route on disk — runs natively in <1ms with zero AI calls after compile, and ejects to Hono/FastAPI + SQLite/Postgres." />
+  <meta property="og:image" content="https://kishormorol.github.io/on404/og.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="on404 — The backend that doesn't exist until you call it" />
+  <meta name="twitter:description" content="Zero-code JIT dev backend. Compiles real Hono + SQLite routes on every 404, runs natively in <1ms, ejects to Hono/FastAPI + Postgres." />
+  <meta name="twitter:image" content="https://kishormorol.github.io/on404/og.png" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090b'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='monospace' font-weight='800' font-size='24' fill='%2310b981'%3E404%3C/text%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #070709;
+      --panel: #0f0f14;
+      --panel-2: #16161d;
+      --border: #24242f;
+      --border-hi: #343444;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --purple: #c084fc;
+      --blue: #60a5fa;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: -1;
+      background:
+        radial-gradient(650px 340px at 20% 0%, rgba(245, 158, 11, 0.08), transparent 70%),
+        radial-gradient(700px 380px at 80% 5%, rgba(16, 185, 129, 0.09), transparent 70%);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+
+    /* Nav */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 7, 9, 0.82);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-family: var(--mono);
+      font-size: 16px;
+    }
+    .logo-pill {
+      background: linear-gradient(135deg, var(--amber), var(--green));
+      color: #05130c;
+      padding: 3px 9px;
+      border-radius: 7px;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .nav-links { display: flex; gap: 20px; align-items: center; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border-hi);
+      background: var(--panel-2);
+      color: var(--text);
+      transition: border-color 0.15s, transform 0.12s, background 0.15s;
+    }
+    .btn:hover { border-color: #52526a; transform: translateY(-1px); }
+    .btn.primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #032113;
+      border-color: transparent;
+      font-weight: 700;
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .star-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: rgba(255,255,255,0.08);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    /* Hero */
+    .hero { padding: 68px 0 44px; text-align: center; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .eyebrow .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    h1 {
+      margin: 0 auto 16px;
+      max-width: 820px;
+      font-size: clamp(36px, 5.4vw, 60px);
+      line-height: 1.07;
+      letter-spacing: -0.035em;
+      font-weight: 800;
+    }
+    .grad {
+      background: linear-gradient(90deg, var(--amber), var(--green));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .lead {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .cmd-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px 8px 14px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: #e4e4e7;
+      max-width: 100%;
+    }
+    .cmd-box code { overflow-x: auto; white-space: nowrap; }
+    .copy-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border-hi);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); border-color: var(--green); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 34px 0 10px;
+    }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: left;
+    }
+    .metric .val {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .metric .val.green { color: var(--green); }
+    .metric .val.amber { color: var(--amber); }
+    .metric .val.purple { color: var(--purple); }
+    .metric .val.blue { color: var(--blue); }
+    .metric .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Sections */
+    section { padding: 54px 0; }
+    .sec-head { margin-bottom: 24px; }
+    .sec-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--green);
+      margin-bottom: 6px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 34px);
+      letter-spacing: -0.025em;
+    }
+    .sec-sub { margin: 0; color: var(--muted); max-width: 660px; font-size: 15px; }
+
+    /* Interactive Simulator */
+    .sim {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+    }
+    .sim-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #0b0b0f;
+      border-bottom: 1px solid var(--border);
+    }
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dots span { width: 10px; height: 10px; border-radius: 50%; background: #2d2d38; }
+    .dots span:nth-child(1) { background: #ef4444; opacity: 0.85; }
+    .dots span:nth-child(2) { background: #f59e0b; opacity: 0.85; }
+    .dots span:nth-child(3) { background: #10b981; opacity: 0.85; }
+    .sim-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #0d0d12;
+      align-items: center;
+    }
+    .chip {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border-hi);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .chip:hover { border-color: var(--green); background: #1b2220; }
+    .chip .m { font-weight: 700; margin-right: 5px; }
+    .chip .m.get { color: var(--blue); }
+    .chip .m.post { color: var(--green); }
+    .sim-body {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      min-height: 360px;
+    }
+    .sim-left {
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: #0a0a0e;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .sim-log {
+      display: grid;
+      grid-template-columns: 52px 1fr 82px 58px;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      animation: fadeSlide 0.2s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-align: center;
+    }
+    .badge.compiled { background: rgba(245, 158, 11, 0.2); color: var(--amber); }
+    .badge.native { background: rgba(16, 185, 129, 0.18); color: var(--green); }
+    .badge.healed { background: rgba(192, 132, 252, 0.2); color: var(--purple); }
+    .sim-right {
+      display: flex;
+      flex-direction: column;
+      background: #08080b;
+    }
+    .sim-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #0d0d12;
+    }
+    .sim-tab {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .sim-tab.active { background: var(--panel-2); border-color: var(--border-hi); color: var(--text); }
+    pre.sim-code {
+      margin: 0;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: #e4e4e7;
+      overflow: auto;
+      max-height: 320px;
+      white-space: pre;
+    }
+
+    /* Video Showcase */
+    .video-frame {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border-hi);
+      background: #050507;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.5);
+    }
+    .video-frame video { width: 100%; display: block; }
+
+    /* Cards Grid */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 20px;
+    }
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--amber);
+      margin-bottom: 8px;
+      display: inline-block;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; letter-spacing: -0.01em; }
+    .card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+    /* Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #0c0c10; color: var(--muted); font-size: 12px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+    .hl-col { background: rgba(16, 185, 129, 0.06); }
+    .yes { color: var(--green); font-weight: 700; }
+    .no { color: var(--dim); }
+
+    /* Eject Switcher */
+    .eject-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .eject-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      background: #0c0c10;
+      border-bottom: 1px solid var(--border);
+    }
+    .eject-tab {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .eject-tab.active {
+      border-color: var(--green);
+      color: var(--text);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    /* Providers Row */
+    .providers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .prov-pill {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: #e4e4e7;
+    }
+    .prov-pill span { color: var(--muted); }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 40px 0 56px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a { color: var(--muted); text-decoration: none; }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .cards { grid-template-columns: 1fr; }
+      .sim-body { grid-template-columns: 1fr; }
+      .sim-left { border-right: none; border-bottom: 1px solid var(--border); }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+
+  <nav>
+    <div class="wrap nav-inner">
+      <a class="brand" href="#">
+        <span class="logo-pill">on404</span>
+        <span>v0.2.0</span>
+      </a>
+      <div class="nav-links">
+        <a href="#simulator">Try Simulator</a>
+        <a href="#demo">Live Demo</a>
+        <a href="#features">Architecture</a>
+        <a href="#compare">Compare</a>
+        <a href="#eject">Eject</a>
+        <a href="#local-ai">Local AI</a>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">
+          ★ Star on GitHub <span class="star-pill" id="gh-stars">MIT</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap">
+      <div class="eyebrow">
+        <span class="dot"></span>
+        <span>Zero-code JIT dev backend · Node 22.18+ / Bun · Only 2 runtime deps</span>
+      </div>
+      <h1>The backend that doesn't exist <span class="grad">until you call it.</span></h1>
+      <p class="lead">
+        Start an empty server with <strong>0 routes, 0 schemas, and 0 backend files</strong>.
+        Every HTTP <code>404</code> reads your frontend TypeScript types, compiles a real <strong>Hono + SQLite</strong> route on disk,
+        verifies it in memory, and serves every future call natively in <strong>&lt;1ms</strong> with zero LLM calls.
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn primary" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">★ Star kishormorol/on404</a>
+        <a class="btn" href="#simulator">Try Interactive 404 Simulator ↓</a>
+        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.2.0" target="_blank" rel="noopener">Release v0.2.0 ↗</a>
+      </div>
+
+      <div class="cmd-box">
+        <code id="install-cmd">git clone https://github.com/kishormorol/on404 &amp;&amp; cd on404 &amp;&amp; npm i &amp;&amp; npm run demo</code>
+        <button class="copy-btn" onclick="copyText('install-cmd', this)">Copy</button>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="val green">0.3ms</div>
+          <div class="lbl">Native hot-path latency after compile (0 tokens)</div>
+        </div>
+        <div class="metric">
+          <div class="val amber">2 deps</div>
+          <div class="lbl">Only Hono + node-server · built-in node:sqlite</div>
+        </div>
+        <div class="metric">
+          <div class="val purple">4 targets</div>
+          <div class="lbl">Eject to Hono or FastAPI × SQLite or Postgres</div>
+        </div>
+        <div class="metric">
+          <div class="val blue">0 keys</div>
+          <div class="lbl">Auto-detects Ollama/oMLX or runs zero-LLM offline</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section id="simulator">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Interactive Preview</div>
+        <h2>Click an endpoint — watch a 404 write its own backend</h2>
+        <p class="sec-sub">Click any endpoint once to trigger cold compilation, then click the exact same endpoint again to see it switch to <strong>0.3ms native execution with 0 tokens</strong>.</p>
+      </div>
+
+      <div class="sim">
+        <div class="sim-top">
+          <div class="dots"><span></span><span></span><span></span></div>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--muted)">on404 --src ./examples/invoice-app/src · http://127.0.0.1:4040</span>
+          <button class="copy-btn" onclick="resetSim()">Reset 404 State</button>
+        </div>
+
+        <div class="sim-chips">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--muted)">Click to fire →</span>
+          <button class="chip" onclick="simHit('invoices')"><span class="m get">GET</span>/api/invoices</button>
+          <button class="chip" onclick="simHit('pay')"><span class="m post">POST</span>/api/invoices/7/pay</button>
+          <button class="chip" onclick="simHit('uploads')"><span class="m post">POST</span>/api/uploads</button>
+          <button class="chip" onclick="simHit('stream')"><span class="m get">GET</span>/api/invoices/stream</button>
+          <button class="chip" onclick="simHit('auth')"><span class="m post">POST</span>/api/auth/signup</button>
+        </div>
+
+        <div class="sim-body">
+          <div class="sim-left" id="sim-logs"></div>
+          <div class="sim-right">
+            <div class="sim-tabs">
+              <button class="sim-tab active" data-pane="code" onclick="setSimTab('code')">Generated Route (.ts)</button>
+              <button class="sim-tab" data-pane="json" onclick="setSimTab('json')">HTTP Response</button>
+              <button class="sim-tab" data-pane="sql" onclick="setSimTab('sql')">SQLite Migration</button>
+            </div>
+            <pre class="sim-code" id="sim-viewer"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="demo">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Real Recording · Zero Mockups</div>
+        <h2>Invoice Studio + /_404 Mission Control + API Explorer</h2>
+        <p class="sec-sub">Captured directly from <code>npm run demo</code>: cold 404 compilation (19ms), native reloads (0.19–0.54ms), live SSE subscription, <code>/pay</code> self-healing, multipart upload, code editor, and SQLite browser.</p>
+      </div>
+      <div class="video-frame">
+        <video autoplay loop muted playsinline controls poster="og.png">
+          <source src="demo.mp4" type="video/mp4" />
+          <img src="demo.gif" alt="on404 live demo" style="width:100%" />
+        </video>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Engineered for Real Apps</div>
+        <h2>Why engineers actually trust it beyond a demo</h2>
+        <p class="sec-sub">Every trap that kills naive AI server experiments is solved in the core runtime.</p>
+      </div>
+      <div class="cards">
+        <div class="card">
+          <span class="card-tag">01 · FRONTEND X-RAY</span>
+          <h3>Reads your TypeScript types first</h3>
+          <p>Before compiling a 404, <code>on404</code> scans <code>--src</code> for interfaces, <code>fetch()</code> URL templates (<code>/api/invoices/${id}</code>), and payloads so your UI gets exact field names on call #1.</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">02 · 3-STAGE SAFETY GATE</span>
+          <h3>Never blindly runs generated code</h3>
+          <p>Static AST checks block <code>child_process</code>, <code>fs</code>, <code>eval</code>, <code>process.env</code>, and <code>ATTACH DATABASE</code>, then smoke-test the route against an ephemeral <code>:memory:</code> SQLite clone before mounting.</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">03 · STAMPEDE SAFE</span>
+          <h3>Coalesces parallel React mount calls</h3>
+          <p>When a page fires 6 <code>fetch()</code> calls simultaneously, concurrent 404s share one compile promise per resource and serialize SQLite migrations atomically with rollback.</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">04 · REALTIME + UPLOADS + AUTH</span>
+          <h3>Batteries included out of the box</h3>
+          <p>Every CRUD resource gets live SSE streaming (<code>/stream</code>); multipart uploads store lossless binary blobs with SHA-256 <code>ETag</code>s; <code>/api/auth/*</code> compiles real <code>scrypt</code> + JWT auth.</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">05 · SCHEMA DRIFT HEALING</span>
+          <h3>Add fields in your UI without stopping</h3>
+          <p>Send a new field or sub-action like <code>POST /api/invoices/1/pay</code> in dev mode — <code>on404</code> runs <code>ALTER TABLE ADD COLUMN</code> or adds the handler while preserving existing rows.</p>
+        </div>
+        <div class="card">
+          <span class="card-tag">06 · MISSION CONTROL /_404</span>
+          <h3>Inspect, edit, lock, and explore</h3>
+          <p>Built-in dark-mode dashboard with live SSE compile feed, TypeScript route editor, <code>🔒 Lock</code> freeze toggle, SQLite table viewer, object browser, and <code>/_404/docs</code> API Explorer.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Comparison</div>
+        <h2>How on404 compares</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th class="hl-col" style="color:var(--green)">on404</th>
+              <th>json-server</th>
+              <th>PocketBase</th>
+              <th>AI Mock Servers</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Zero route/schema boilerplate to start</td>
+              <td class="hl-col yes">✓ Compiles on 404</td>
+              <td class="yes">✓ Needs db.json</td>
+              <td class="no">✗ Manual collections</td>
+              <td>Manual prompts</td>
+            </tr>
+            <tr>
+              <td>Real SQLite persistence + Auth + SSE + Uploads</td>
+              <td class="hl-col yes">✓ Built in</td>
+              <td class="no">✗ Flat JSON only</td>
+              <td class="yes">✓ Built in</td>
+              <td class="no">✗ Mock JSON</td>
+            </tr>
+            <tr>
+              <td>Reads frontend TypeScript interfaces</td>
+              <td class="hl-col yes">✓ Frontend X-Ray</td>
+              <td class="no">✗</td>
+              <td class="no">✗</td>
+              <td class="no">✗</td>
+            </tr>
+            <tr>
+              <td>Native &lt;1ms hot path (0 LLM calls after compile)</td>
+              <td class="hl-col yes">✓ 0.2–0.5ms</td>
+              <td class="yes">✓ Native</td>
+              <td class="yes">✓ Native</td>
+              <td class="no">✗ LLM per request</td>
+            </tr>
+            <tr>
+              <td>Eject clean Hono / FastAPI + PostgreSQL code</td>
+              <td class="hl-col yes">✓ 4 prod targets</td>
+              <td class="no">✗ Throwaway mock</td>
+              <td class="no">✗ Go/SQLite only</td>
+              <td class="no">✗ Throwaway mock</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="eject">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Zero Lock-In Production Exit</div>
+        <h2>Dev-only compiler. Eject clean code when you ship.</h2>
+        <p class="sec-sub"><code>on404 eject</code> strips 100% of compiler and AI code, outputting a standalone repo with migrations, tests, and a <code>Dockerfile</code>.</p>
+      </div>
+      <div class="eject-box">
+        <div class="eject-tabs">
+          <button class="eject-tab active" onclick="setEject('hono-sqlite', this)">hono-sqlite (default)</button>
+          <button class="eject-tab" onclick="setEject('hono-postgres', this)">hono-postgres</button>
+          <button class="eject-tab" onclick="setEject('fastapi-sqlite', this)">fastapi-sqlite</button>
+          <button class="eject-tab" onclick="setEject('fastapi-postgres', this)">fastapi-postgres</button>
+        </div>
+        <pre class="sim-code" id="eject-viewer" style="max-height:none"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="local-ai">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Local-AI First</div>
+        <h2>Works with Ollama, oMLX, cloud keys — or zero LLM at all</h2>
+        <p class="sec-sub">On startup, <code>on404</code> auto-detects cloud keys or local inference servers on localhost, and falls back to its built-in zero-LLM Frontend X-Ray compiler so first run never fails.</p>
+      </div>
+      <div class="providers">
+        <div class="prov-pill">oMLX <span>127.0.0.1:8000</span></div>
+        <div class="prov-pill">Ollama <span>127.0.0.1:11434</span></div>
+        <div class="prov-pill">LM Studio <span>127.0.0.1:1234</span></div>
+        <div class="prov-pill">llama.cpp <span>127.0.0.1:8080</span></div>
+        <div class="prov-pill">Anthropic Claude <span>ANTHROPIC_API_KEY</span></div>
+        <div class="prov-pill">OpenAI <span>OPENAI_API_KEY</span></div>
+        <div class="prov-pill">Google Gemini <span>GEMINI_API_KEY</span></div>
+        <div class="prov-pill" style="border-color:rgba(16,185,129,0.45);color:var(--green)">Zero-LLM Smart Compiler <span>built-in offline</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap footer-inner">
+      <div>
+        <strong style="color:var(--text);font-family:var(--mono)">on404</strong> — MIT Licensed open-source project by Md. Kishor Morol.
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/kishormorol/on404/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/kishormorol/on404/issues" target="_blank" rel="noopener">Issues</a>
+        <a href="https://github.com/kishormorol/on404/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contributing</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const SCENARIOS = {
+      invoices: {
+        method: 'GET', path: '/api/invoices', compileMs: '19.1ms', nativeMs: '0.3ms', status: 200,
+        code: `// .on404/routes/invoices.ts (compiled from examples/invoice-app/src/types.ts)
+import type { Hono } from 'hono';
+import type { RouteContext } from '../runtime.ts';
+
+export function register(app: Hono, ctx: RouteContext): void {
+  app.get('/stream', (c) => ctx.realtime.createSseResponse('invoices', c.req.raw.signal));
+
+  app.get('/', (c) => {
+    const rows = ctx.db.query('SELECT * FROM "invoices" ORDER BY id DESC LIMIT 100');
+    return c.json(rows);
+  });
+
+  app.post('/', async (c) => {
+    const body = await c.req.json();
+    const res = ctx.db.run(
+      'INSERT INTO "invoices" ("invoiceNumber","clientName","amountCents","status","dueDate") VALUES (?,?,?,?,?)',
+      [body.invoiceNumber, body.clientName, body.amountCents, body.status, body.dueDate],
+    );
+    const created = ctx.db.get('SELECT * FROM "invoices" WHERE id = ?', [Number(res.lastInsertRowid)]);
+    ctx.realtime.publish('invoices', 'created', created);
+    return c.json(created, 201);
+  });
+}`,
+        json: `[
+  { "id": 6, "invoiceNumber": "INV-1006", "clientName": "Orbit Systems", "amountCents": 270000, "status": "pending", "dueDate": "2027-01-16" },
+  { "id": 5, "invoiceNumber": "INV-1005", "clientName": "Northstar AI", "amountCents": 225000, "status": "paid", "dueDate": "2027-01-13" },
+  { "id": 4, "invoiceNumber": "INV-1004", "clientName": "Stripe Studio", "amountCents": 180000, "status": "draft", "dueDate": "2027-01-10" }
+]`,
+        sql: `CREATE TABLE IF NOT EXISTS "invoices" (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  "invoiceNumber" TEXT,
+  "clientName" TEXT,
+  "amountCents" INTEGER,
+  "status" TEXT,
+  "dueDate" TEXT,
+  "created_at" TEXT NOT NULL DEFAULT (datetime('now'))
+);`
+      },
+      pay: {
+        method: 'POST', path: '/api/invoices/7/pay', compileMs: '7.8ms', nativeMs: '0.2ms', status: 200, heal: true,
+        code: `// Auto-healed sub-route added to .on404/routes/invoices.ts (existing rows preserved)
+app.post('/:id/pay', (c) => {
+  const id = c.req.param('id');
+  const res = ctx.db.run('UPDATE "invoices" SET "status" = ? WHERE id = ?', ['paid', id]);
+  if (res.changes === 0) return c.json({ error: 'invoices record not found' }, 404);
+  const updated = ctx.db.get('SELECT * FROM "invoices" WHERE id = ?', [id]);
+  ctx.realtime.publish('invoices', 'updated', updated);
+  return c.json(updated);
+});`,
+        json: `{
+  "id": 7,
+  "invoiceNumber": "INV-2040",
+  "clientName": "Nebula Labs",
+  "amountCents": 240000,
+  "status": "paid",
+  "dueDate": "2027-02-15"
+}`,
+        sql: `-- No destructive migration needed; existing "invoices" table reused cleanly.`
+      },
+      uploads: {
+        method: 'POST', path: '/api/uploads', compileMs: '25.1ms', nativeMs: '0.9ms', status: 201,
+        code: `// .on404/routes/uploads.ts (lossless binary multipart storage)
+app.post('/', async (c) => {
+  const form = await c.req.formData();
+  const file = [...form.values()].find((v) => typeof v !== 'string') as File;
+  const stored = ctx.storage.put({
+    data: new Uint8Array(await file.arrayBuffer()),
+    filename: file.name,
+    contentType: file.type,
+    bucket: 'uploads',
+  });
+  return c.json({ ...stored, url: '/api/uploads/' + stored.id }, 201);
+});`,
+        json: `{
+  "id": "obj_8f2a9c41e03b1d7a9201",
+  "bucket": "uploads",
+  "filename": "receipt-2040.png",
+  "contentType": "image/png",
+  "sizeBytes": 14820,
+  "etag": "\\"7c3e9a1f82b04d6e19a2c4f8\\"",
+  "url": "/api/uploads/obj_8f2a9c41e03b1d7a9201"
+}`,
+        sql: `CREATE TABLE IF NOT EXISTS _on404_objects (
+  id TEXT PRIMARY KEY,
+  bucket TEXT NOT NULL DEFAULT 'default',
+  filename TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  etag TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);`
+      },
+      stream: {
+        method: 'GET', path: '/api/invoices/stream', compileMs: '11.4ms', nativeMs: '0.4ms', status: 200,
+        code: `// Live SSE endpoint auto-mounted on every compiled resource
+app.get('/stream', (c) => {
+  return ctx.realtime.createSseResponse('invoices', c.req.raw.signal);
+});`,
+        json: `HTTP/1.1 200 OK
+content-type: text/event-stream; charset=utf-8
+x-on404-channel: invoices
+
+event: connected
+data: {"channel":"invoices","ok":true}
+
+id: 1
+event: created
+data: {"id":7,"invoiceNumber":"INV-2040","clientName":"Nebula Labs","status":"pending"}`,
+        sql: `-- In-memory RealtimeHub pub/sub bus (zero external Redis required in dev or ejected builds).`
+      },
+      auth: {
+        method: 'POST', path: '/api/auth/signup', compileMs: '22.3ms', nativeMs: '1.1ms', status: 201,
+        code: `// .on404/routes/auth.ts (zero-config scrypt + HMAC-SHA256 JWT + HttpOnly cookie)
+app.post('/signup', async (c) => {
+  const { email, password, name } = await c.req.json();
+  const hash = ctx.auth.hashPassword(password);
+  const res = ctx.db.run(
+    'INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?)',
+    [email.toLowerCase(), name, hash],
+  );
+  const user = { id: Number(res.lastInsertRowid), email, name };
+  const token = ctx.auth.signToken(user);
+  c.header('Set-Cookie', \`on404_token=\${token}; Path=/; HttpOnly; SameSite=Lax\`);
+  return c.json({ user, token }, 201);
+});`,
+        json: `{
+  "user": { "id": 1, "email": "dev@on404.dev", "name": "Kishor" },
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}`,
+        sql: `CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL DEFAULT '',
+  password_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);`
+      }
+    };
+
+    const EJECT_EXAMPLES = {
+      'hono-sqlite': `$ npx on404 eject ./prod-server --target hono-sqlite
+
+prod-server/
+├── Dockerfile                 # Node 24 alpine production image
+├── package.json               # Only hono + @hono/node-server (ZERO on404/LLM deps!)
+├── src/
+│   ├── index.ts               # Hono server mounting all routes + migrations
+│   ├── db.ts                  # Native node:sqlite / bun:sqlite WAL wrapper
+│   ├── auth.ts                # Standalone scrypt + JWT auth
+│   ├── realtime.ts            # Standalone SSE RealtimeHub
+│   ├── storage.ts             # Local blob object storage
+│   ├── migrations/001_init.sql
+│   └── routes/invoices.ts     # Your exact compiled route code
+└── test/routes.test.ts        # Passing node:test suite (npm test)`,
+      'hono-postgres': `$ npx on404 eject ./prod-pg --target hono-postgres
+
+prod-pg/
+├── docker-compose.yml         # PostgreSQL 17 + API service ready to boot
+├── Dockerfile
+├── .env.example               # DATABASE_URL=postgres://postgres:postgres@localhost:5432/app
+├── package.json               # hono + @hono/node-server + pg
+└── src/
+    ├── db.ts                  # Async pg.Pool connection manager
+    ├── migrations/001_init.sql # Auto-translated SERIAL PRIMARY KEY / DEFAULT NOW()
+    └── routes/invoices.ts     # Async $1/$2 parameterized RETURNING * routes`,
+      'fastapi-sqlite': `$ npx on404 eject ./prod-fastapi --target fastapi-sqlite
+
+prod-fastapi/
+├── Dockerfile                 # Python 3.12-slim + uvicorn
+├── requirements.txt           # fastapi, uvicorn, python-multipart, pytest
+├── app/
+│   ├── main.py                # FastAPI app + CORS + startup migrations
+│   ├── db.py                  # sqlite3 WAL wrapper
+│   ├── auth.py                # stdlib hashlib.scrypt + HMAC JWT
+│   ├── realtime.py            # asyncio.Queue SSE StreamingResponse
+│   ├── storage.py             # Local UploadFile blob storage
+│   └── routes/invoices.py     # Typed APIRouter CRUD + /stream
+└── tests/test_api.py          # FastAPI TestClient suite`,
+      'fastapi-postgres': `$ npx on404 eject ./prod-fastapi-pg --target fastapi-postgres
+
+prod-fastapi-pg/
+├── docker-compose.yml         # PostgreSQL 17 + FastAPI uvicorn service
+├── Dockerfile
+├── .env.example
+├── requirements.txt           # fastapi, uvicorn, psycopg[binary], pytest
+└── app/
+    ├── db.py                  # psycopg dict_row Postgres adapter (%s + RETURNING id)
+    ├── migrations/001_init.sql # PostgreSQL DDL
+    └── routes/invoices.py     # Production FastAPI APIRouter`
+    };
+
+    const compiledSet = new Set();
+    let currentKey = 'invoices';
+    let currentTab = 'code';
+
+    function simHit(key) {
+      currentKey = key;
+      const sc = SCENARIOS[key];
+      const already = compiledSet.has(key);
+      const source = already ? 'native' : (sc.heal ? 'healed' : 'compiled');
+      const ms = already ? sc.nativeMs : sc.compileMs;
+      compiledSet.add(key);
+
+      const logs = document.getElementById('sim-logs');
+      const row = document.createElement('div');
+      row.className = 'sim-log';
+      row.innerHTML =
+        '<strong>' + sc.method + '</strong>' +
+        '<span>' + sc.path + '</span>' +
+        '<span class="badge ' + source + '">' + source + '</span>' +
+        '<span style="text-align:right;color:' + (source === 'native' ? 'var(--green)' : 'var(--muted)') + '">' + ms + '</span>';
+      logs.prepend(row);
+      while (logs.children.length > 7) logs.lastChild.remove();
+      renderSimViewer();
+    }
+
+    function setSimTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.sim-tab').forEach(b => b.classList.toggle('active', b.dataset.pane === tab));
+      renderSimViewer();
+    }
+
+    function renderSimViewer() {
+      const sc = SCENARIOS[currentKey];
+      document.getElementById('sim-viewer').textContent = sc[currentTab];
+    }
+
+    function resetSim() {
+      compiledSet.clear();
+      document.getElementById('sim-logs').innerHTML = '';
+      simHit('invoices');
+    }
+
+    function setEject(target, btn) {
+      document.querySelectorAll('.eject-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('eject-viewer').textContent = EJECT_EXAMPLES[target];
+    }
+
+    function copyText(id, btn) {
+      const text = document.getElementById(id).textContent;
+      navigator.clipboard?.writeText(text);
+      const old = btn.textContent;
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = old; }, 1600);
+    }
+
+    // Boot simulator with initial cold compile + warm native hit
+    simHit('invoices');
+    setTimeout(() => simHit('invoices'), 450);
+    setEject('hono-sqlite');
+
+    // Fetch live GitHub stars count
+    fetch('https://api.github.com/repos/kishormorol/on404')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d && typeof d.stargazers_count === 'number' && d.stargazers_count > 0) {
+          document.getElementById('gh-stars').textContent = String(d.stargazers_count);
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

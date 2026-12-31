@@ -52,7 +52,7 @@ Export as both `demo.mp4` (for X/LinkedIn) and a crisp <5MB `demo.gif` (embed ri
 >
 > Works 100% offline with Ollama / oMLX (or zero-LLM mode), includes live SSE streams + multipart uploads + JWT auth, and `on404 eject` exports clean standalone Hono or FastAPI (SQLite/Postgres) with zero AI left behind.
 >
-> Open source (MIT): `github.com/kishormorol/on404`
+> Open source (MIT): `github.com/kishormorol/on404` · Interactive site: `kishormorol.github.io/on404`
 
 ---
 

@@ -25,7 +25,7 @@
   <!-- Title -->
   <text x="64" y="152" fill="url(#accent)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="76" font-weight="800" letter-spacing="-3">on404</text>
   <text x="64" y="196" fill="#fafafa" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="28" font-weight="600">The backend that doesn't exist until you call it.</text>
-  <text x="64" y="230" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="17">Every HTTP 404 writes a real Hono + SQLite route on disk — runs natively in &lt;1ms with 0 LLM calls after compile.</text>
+  <text x="64" y="230" fill="#a1a1aa" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="16">Every 404 writes real Hono + SQLite code — runs natively in &lt;1ms.</text>
 
   <!-- Pipeline Flow Cards -->
   <!-- Card 1: 404 -->
