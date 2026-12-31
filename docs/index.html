@@ -494,7 +494,7 @@
     <div class="wrap nav-inner">
       <a class="brand" href="#">
         <span class="logo-pill">on404</span>
-        <span>v0.2.0</span>
+        <span>v0.3.0</span>
       </a>
       <div class="nav-links">
         <a href="#simulator">Try Simulator</a>
@@ -528,7 +528,7 @@
       <div class="hero-actions">
         <a class="btn primary" href="https://github.com/kishormorol/on404" target="_blank" rel="noopener">★ Star kishormorol/on404</a>
         <a class="btn" href="#simulator">Try Interactive 404 Simulator ↓</a>
-        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.2.0" target="_blank" rel="noopener">Release v0.2.0 ↗</a>
+        <a class="btn" href="https://github.com/kishormorol/on404/releases/tag/v0.3.0" target="_blank" rel="noopener">Release v0.3.0 ↗</a>
       </div>
 
       <div class="cmd-box">
@@ -538,8 +538,8 @@
 
       <div class="metrics">
         <div class="metric">
-          <div class="val green">0.3ms</div>
-          <div class="lbl">Native hot-path latency after compile (0 tokens)</div>
+          <div class="val green">0.18ms</div>
+          <div class="lbl">Native hot-path hit after local Ollama compile (0 tokens)</div>
         </div>
         <div class="metric">
           <div class="val amber">2 deps</div>
@@ -600,8 +600,8 @@
     <div class="wrap">
       <div class="sec-head">
         <div class="sec-kicker">Real Recording · Zero Mockups</div>
-        <h2>Invoice Studio + /_404 Mission Control + API Explorer</h2>
-        <p class="sec-sub">Captured directly from <code>npm run demo</code>: cold 404 compilation (19ms), native reloads (0.19–0.54ms), live SSE subscription, <code>/pay</code> self-healing, multipart upload, code editor, and SQLite browser.</p>
+        <h2>Split-Screen Live Demo: Files materialize as you click</h2>
+        <p class="sec-sub">Real recording of <code>npm run demo</code>: watch <code>.on404/routes/invoices.ts</code> and <code>dev.db</code> appear on disk on cold 404, drop to <strong>0.18–0.41ms native</strong>, auto-heal <code>/pay</code>, serve <code>/summary</code> &amp; <code>?export=csv</code>, handle multipart uploads, and eject.</p>
       </div>
       <div class="video-frame">
         <video autoplay loop muted playsinline controls poster="og.png">
@@ -747,6 +747,8 @@
         <div class="prov-pill">Anthropic Claude <span>ANTHROPIC_API_KEY</span></div>
         <div class="prov-pill">OpenAI <span>OPENAI_API_KEY</span></div>
         <div class="prov-pill">Google Gemini <span>GEMINI_API_KEY</span></div>
+        <div class="prov-pill">Claude Code CLI <span>--provider claude-cli</span></div>
+        <div class="prov-pill">OpenAI Codex CLI <span>--provider codex-cli</span></div>
         <div class="prov-pill" style="border-color:rgba(16,185,129,0.45);color:var(--green)">Zero-LLM Smart Compiler <span>built-in offline</span></div>
       </div>
     </div>

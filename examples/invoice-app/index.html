@@ -49,9 +49,11 @@
         <h1 style="margin:0;font-size:22px">Invoice Studio</h1>
         <div style="color:var(--muted);font-size:13px">0 lines of backend code — CRUD, live SSE, sub-route self-healing, and file uploads compile on first 404.</div>
       </div>
-      <div style="display:flex;gap:10px;align-items:center">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <span class="sse-pill" id="sse-status">SSE: connecting...</span>
-        <button onclick="loadInvoices()">Reload GET /api/invoices</button>
+        <button onclick="loadInvoices()">Reload</button>
+        <button onclick="loadSummary()">Summary</button>
+        <button onclick="exportCsv()">Export CSV</button>
         <a class="link" href="/_404" target="_blank">Mission Control ↗</a>
         <a class="link" href="/_404/docs" target="_blank">API Docs ↗</a>
       </div>
@@ -150,6 +152,24 @@
       const res = await fetch('/api/invoices/' + id, { method: 'DELETE' });
       showBanner('DELETE /api/invoices/' + id, res);
       await loadInvoices();
+    }
+
+    async function loadSummary() {
+      const res = await fetch('/api/invoices/summary');
+      showBanner('GET /api/invoices/summary', res);
+      const s = await res.json();
+      const totalUsd = ((s.sums?.amountCents ?? 0) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+      document.getElementById('last-call').textContent =
+        'GET /api/invoices/summary → ' + s.total + ' invoices · ' + totalUsd + ' total (' + (res.headers.get('X-On404-Ms') || '?') + 'ms)';
+    }
+
+    async function exportCsv() {
+      const res = await fetch('/api/invoices?export=csv');
+      showBanner('GET /api/invoices?export=csv', res);
+      const text = await res.text();
+      const rows = text.trim().split('\n').length - 1;
+      document.getElementById('last-call').textContent =
+        'GET /api/invoices?export=csv → text/csv (' + rows + ' rows, ' + (res.headers.get('X-On404-Ms') || '?') + 'ms)';
     }
 
     async function uploadReceipt() {

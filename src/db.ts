@@ -84,9 +84,14 @@ export class On404Database {
   run(sql: string, params: unknown[] = []): RunResult {
     const stmt = this.raw.prepare(sql);
     const res = stmt.run(...params);
+    const rawId = res.lastInsertRowid ?? 0;
+    const safeId =
+      typeof rawId === 'bigint' && rawId <= BigInt(Number.MAX_SAFE_INTEGER)
+        ? Number(rawId)
+        : rawId;
     return {
       changes: Number(res.changes ?? 0),
-      lastInsertRowid: res.lastInsertRowid ?? 0,
+      lastInsertRowid: safeId,
     };
   }
 

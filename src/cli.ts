@@ -74,7 +74,7 @@ ${c.bold('Options:')}
   --src <dir>                    Frontend directory for Frontend X-Ray type scanning
   --prefix <path>                API prefix to compile on 404 (default: /api)
   --data <dir>                   State & routes directory (default: ./.on404)
-  --provider <kind>              Force compiler: ollama|omlx|lmstudio|anthropic|openai|gemini|heuristic
+  --provider <kind>              Force compiler: ollama|omlx|lmstudio|anthropic|openai|gemini|claude-cli|codex-cli|heuristic
   --model <name>                 Override LLM model name
   --target <target>              Eject target: ${VALID_EJECT_TARGETS.join('|')} (default: hono-sqlite)
   --no-heal                      Disable automatic 500/subroute self-healing

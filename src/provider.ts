@@ -1,4 +1,8 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { sanitizeIdentifier } from './pattern.ts';
+
+const execFileAsync = promisify(execFile);
 import type {
   CodeSynthesizer,
   CompileArtifact,
@@ -506,12 +510,21 @@ export class HeuristicSynthesizer implements CodeSynthesizer {
 
     const subActionCode = buildSubActionHandlers(tableName, normalized.subAction, fields);
 
+    const numericCols = fields
+      .filter((f) => f.sqlType === 'INTEGER' || f.sqlType === 'REAL')
+      .map((f) => f.name);
+    const statusCol = fields.find((f) => f.name.toLowerCase() === 'status')?.name;
+    const numericColsJson = JSON.stringify(numericCols);
+    const statusColJson = JSON.stringify(statusCol ?? null);
+
     const routeCode = `import type { Hono } from 'hono';
 import type { RouteContext } from '../runtime.ts';
 
 const COLUMNS: readonly string[] = ${fieldNamesJson};
 const BOOL_COLUMNS = new Set<string>(${boolFieldsJson});
 const SEARCH_CLAUSES: readonly string[] = ${searchColsJson};
+const NUMERIC_COLUMNS: readonly string[] = ${numericColsJson};
+const STATUS_COLUMN: string | null = ${statusColJson};
 
 function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
   if (BOOL_COLUMNS.size === 0) return row;
@@ -522,6 +535,16 @@ function serializeRow(row: Record<string, unknown>): Record<string, unknown> {
     }
   }
   return out;
+}
+
+function toCsv(rows: Record<string, unknown>[]): string {
+  if (rows.length === 0) return COLUMNS.join(',') + '\\n';
+  const headers = Object.keys(rows[0]);
+  const esc = (v: unknown) => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\\n\\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return [headers.join(','), ...rows.map((r) => headers.map((h) => esc(r[h])).join(','))].join('\\n') + '\\n';
 }
 
 function normalizeInput(body: Record<string, unknown>): { cols: string[]; vals: unknown[] } {
@@ -543,7 +566,52 @@ export function register(app: Hono, ctx: RouteContext): void {
     return ctx.realtime.createSseResponse('${tableName}', c.req.raw.signal);
   });
 
-  // List ${tableName} with optional filtering, search (?q=), and pagination (?limit=&offset=)
+  // SQL Aggregation summary / stats endpoint
+  const handleSummary = (c: Parameters<Parameters<Hono['get']>[1]>[0]) => {
+    const totalRow = ctx.db.get<{ count: number }>('SELECT COUNT(*) AS count FROM "${tableName}"');
+    const sums: Record<string, number> = {};
+    for (const col of NUMERIC_COLUMNS) {
+      const r = ctx.db.get<{ total: number | null }>(\`SELECT SUM("\${col}") AS total FROM "${tableName}"\`);
+      sums[col] = Number(r?.total ?? 0);
+    }
+    const byStatus: Record<string, number> = {};
+    if (STATUS_COLUMN) {
+      const groups = ctx.db.query<{ k: string; count: number }>(
+        \`SELECT COALESCE("\${STATUS_COLUMN}", 'unknown') AS k, COUNT(*) AS count FROM "${tableName}" GROUP BY "\${STATUS_COLUMN}"\`,
+      );
+      for (const g of groups) byStatus[String(g.k)] = Number(g.count);
+    }
+    return c.json({
+      resource: '${tableName}',
+      total: Number(totalRow?.count ?? 0),
+      sums,
+      byStatus,
+    });
+  };
+  app.get('/summary', handleSummary);
+  app.get('/stats', handleSummary);
+
+  // Status filter shorthand (e.g. /overdue, /paid, /pending, /draft) with optional ?export=csv
+  for (const preset of ['overdue', 'paid', 'pending', 'draft']) {
+    app.get(\`/\${preset}\`, (c) => {
+      if (!STATUS_COLUMN) return c.json([]);
+      const rows = ctx.db
+        .query<Record<string, unknown>>(\`SELECT * FROM "${tableName}" WHERE "\${STATUS_COLUMN}" = ? ORDER BY id DESC\`, [preset])
+        .map(serializeRow);
+      if (c.req.query('export') === 'csv') {
+        return new Response(toCsv(rows), {
+          status: 200,
+          headers: {
+            'content-type': 'text/csv; charset=utf-8',
+            'content-disposition': \`attachment; filename="${tableName}-\${preset}.csv"\`,
+          },
+        });
+      }
+      return c.json(rows);
+    });
+  }
+
+  // List ${tableName} with optional filtering, search (?q=), CSV export (?export=csv), and pagination
   app.get('/', (c) => {
     const query = c.req.query();
     const where: string[] = [];
@@ -566,11 +634,23 @@ export function register(app: Hono, ctx: RouteContext): void {
     const offset = Math.max(Number(query.offset ?? 0) || 0, 0);
     const whereSql = where.length > 0 ? \`WHERE \${where.join(' AND ')}\` : '';
 
-    const rows = ctx.db.query<Record<string, unknown>>(
-      \`SELECT * FROM "${tableName}" \${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?\`,
-      [...params, limit, offset],
-    );
-    return c.json(rows.map(serializeRow));
+    const rows = ctx.db
+      .query<Record<string, unknown>>(
+        \`SELECT * FROM "${tableName}" \${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?\`,
+        [...params, limit, offset],
+      )
+      .map(serializeRow);
+
+    if (query.export === 'csv') {
+      return new Response(toCsv(rows), {
+        status: 200,
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': 'attachment; filename="${tableName}.csv"',
+        },
+      });
+    }
+    return c.json(rows);
   });
 
   // Get single record by id
@@ -723,54 +803,68 @@ function buildLlmPrompt(input: SynthesisInput): string {
 
   const hintsText = input.frontendHints.length > 0
     ? input.frontendHints
-        .slice(0, 6)
+        .slice(0, 4)
         .map(
           (h) =>
-            `File: ${h.sourceFile}:${h.line} (${h.methods.join(', ')} ${h.pattern})\nType: ${h.responseTypeName ?? 'unknown'}\nFields: ${h.fields.map((f) => `${f.name}:${f.tsType}`).join(', ')}\n\`\`\`ts\n${h.snippet}\n\`\`\``,
+            `File: ${h.sourceFile}:${h.line} (${h.methods.join(', ')} ${h.pattern})\nType: ${h.responseTypeName ?? 'unknown'}\nFields: ${h.fields.map((f) => `${f.name}:${f.tsType}`).join(', ')}`,
         )
-        .join('\n\n')
-    : 'No frontend source hints found.';
+        .join('\n')
+    : 'None';
 
   return [
-    'You are the on404 JIT backend compiler. Generate a clean, production-quality Hono + SQLite TypeScript route module.',
-    'Return ONLY a valid JSON object (no prose outside JSON) with these exact keys:',
-    '{',
-    '  "resource": string,',
-    '  "basePath": string,',
-    '  "tableName": string,',
-    '  "methods": string[],',
-    '  "description": string,',
-    '  "migrationSql": string, // CREATE TABLE IF NOT EXISTS ... (or ALTER TABLE ...)',
-    '  "seedSql": string,      // optional INSERT ... WHERE NOT EXISTS (SELECT 1 FROM table LIMIT 1)',
-    '  "routeCode": string     // TypeScript ESM module',
-    '}',
+    'You are the on404 JIT backend compiler. Generate a clean, minimal Hono + SQLite TypeScript route module.',
+    'Respond ONLY using these XML tags (no JSON escaping of code needed):',
+    '<meta>{"resource":"...","basePath":"...","tableName":"...","methods":["GET","POST"],"description":"..."}</meta>',
+    '<migration>CREATE TABLE IF NOT EXISTS ...</migration>',
+    '<seed>INSERT INTO ... SELECT ... WHERE NOT EXISTS (SELECT 1 FROM ... LIMIT 1);</seed>',
+    '<code>',
+    '// TypeScript ESM module here',
+    '</code>',
     '',
-    'STRICT RULES for routeCode:',
-    '1. Only import types from "hono" and "../runtime.ts" (NO fs, child_process, eval, process.env, or external packages).',
-    '2. Must export `export function register(app: Hono, ctx: RouteContext): void` where routes are relative to basePath (e.g., "/", "/stream", "/:id").',
-    '3. Available context helpers:',
-    '   - `ctx.db.query(sql, params)`, `ctx.db.get(sql, params)`, `ctx.db.run(sql, params)`',
-    '   - `ctx.auth.hashPassword`, `ctx.auth.verifyPassword`, `ctx.auth.signToken`, `ctx.auth.extractUserFromHeaders`',
-    '   - `ctx.realtime.publish(channel, event, data)`, `ctx.realtime.createSseResponse(channel, c.req.raw.signal)`',
-    '   - `ctx.storage.put({ data, filename, contentType, bucket })`, `ctx.storage.get(id)`, `ctx.storage.list(bucket)`, `ctx.storage.delete(id)`',
-    '4. Return HTTP 404 when a specific :id does not exist; 201 on POST creation.',
-    '5. Use erasable TypeScript syntax only (no TS enums or parameter properties).',
+    'STRICT RULES for <code>:',
+    '1. ONLY import types from "hono" and "../runtime.ts" (NO fs, child_process, eval, process.env, or other packages).',
+    '2. Export `export function register(app: Hono, ctx: RouteContext): void` with paths relative to basePath (e.g. "/", "/summary", "/:id").',
+    '3. Register static paths ("/stream", "/summary", "/overdue") BEFORE "/:id".',
+    '4. Use synchronous SQLite helpers: `ctx.db.query(sql, params)`, `ctx.db.get(sql, params)`, `ctx.db.run(sql, params)` with `?` placeholders.',
+    '5. Use `Number(res.lastInsertRowid)` after INSERT; return 201 on POST and 404 JSON when :id is missing.',
+    '6. Erasable TypeScript syntax ONLY (no TS enums, no namespaces, no parameter properties).',
+    '7. Keep code concise (<70 lines) and fulfill the exact incoming request (including `?export=csv` returning text/csv or `/summary` SQL aggregations if requested).',
+    '',
+    'Minimal working example:',
+    '<code>',
+    "import type { Hono } from 'hono';",
+    "import type { RouteContext } from '../runtime.ts';",
+    'export function register(app: Hono, ctx: RouteContext): void {',
+    "  app.get('/', (c) => c.json(ctx.db.query('SELECT * FROM \"items\" ORDER BY id DESC')));",
+    "  app.post('/', async (c) => {",
+    '    const body = (await c.req.json()) as Record<string, unknown>;',
+    '    const res = ctx.db.run(\'INSERT INTO "items" ("name") VALUES (?)\', [String(body.name ?? "Item")]);',
+    '    return c.json({ id: Number(res.lastInsertRowid), name: String(body.name ?? "Item") }, 201);',
+    '  });',
+    '}',
+    '</code>',
     '',
     `Incoming Request: ${input.request.method} ${input.request.path}`,
-    `Normalized Route: basePath=${input.normalized.basePath}, normalizedPath=${input.normalized.normalizedPath}, resource=${input.normalized.resource}`,
-    `Query Params: ${JSON.stringify(input.request.query)}`,
-    `Request Body: ${JSON.stringify(input.request.body)}`,
+    `Normalized: basePath=${input.normalized.basePath}, normalizedPath=${input.normalized.normalizedPath}, resource=${input.normalized.resource}`,
+    `Query: ${JSON.stringify(input.request.query)}`,
+    `Body: ${JSON.stringify(input.request.body)}`,
     `Headers: ${JSON.stringify(safeHeaders)}`,
-    '',
-    'Frontend X-Ray Hints:',
-    hintsText,
-    '',
-    'Existing SQLite Schema:',
-    input.existingSchemaSql || '(empty database)',
-    ...(input.existingRouteCode ? ['', 'Existing Route Code:', input.existingRouteCode] : []),
-    ...(input.refineInstruction ? ['', `User Refine Instruction: ${input.refineInstruction}`] : []),
-    ...(input.errorContext ? ['', `Previous Error to Fix:\n${input.errorContext}`] : []),
+    `Frontend X-Ray: ${hintsText}`,
+    `Existing SQLite Schema:\n${input.existingSchemaSql || '(empty)'}`,
+    ...(input.existingRouteCode ? [`Existing Route Code:\n${input.existingRouteCode}`] : []),
+    ...(input.refineInstruction ? [`Refine Instruction: ${input.refineInstruction}`] : []),
+    ...(input.errorContext ? [`FIX THIS PREVIOUS ERROR:\n${input.errorContext}`] : []),
   ].join('\n');
+}
+
+function extractXmlTag(text: string, tag: string): string | undefined {
+  const re = new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'i');
+  const m = re.exec(text);
+  if (!m) return undefined;
+  let inner = m[1].trim();
+  const fence = /^```[a-z]*\s*([\s\S]*?)```$/i.exec(inner);
+  if (fence) inner = fence[1].trim();
+  return inner;
 }
 
 export function parseArtifactJson(
@@ -778,7 +872,40 @@ export function parseArtifactJson(
   fallbackBasePath: string,
   fallbackResource: string,
 ): CompileArtifact {
-  let text = rawText.trim();
+  // Strip reasoning blocks emitted by DeepSeek-R1 / Qwen3 thinking models
+  let text = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+
+  // Prefer unescaped XML tag format when present (dramatically more reliable on local 7B/14B models)
+  const codeBlock = extractXmlTag(text, 'code');
+  if (codeBlock) {
+    const metaRaw = extractXmlTag(text, 'meta');
+    let meta: Partial<CompileArtifact> = {};
+    if (metaRaw) {
+      try {
+        const fb = metaRaw.indexOf('{');
+        const lb = metaRaw.lastIndexOf('}');
+        meta = JSON.parse(fb !== -1 && lb > fb ? metaRaw.slice(fb, lb + 1) : metaRaw) as Partial<CompileArtifact>;
+      } catch {
+        meta = {};
+      }
+    }
+    const migrationSql = extractXmlTag(text, 'migration') ?? meta.migrationSql ?? '';
+    const seedSql = extractXmlTag(text, 'seed') ?? meta.seedSql ?? '';
+    return {
+      resource: sanitizeIdentifier(meta.resource || fallbackResource),
+      basePath: meta.basePath || fallbackBasePath,
+      tableName: sanitizeIdentifier(meta.tableName || meta.resource || fallbackResource),
+      methods: Array.isArray(meta.methods) && meta.methods.length > 0
+        ? meta.methods.map((m) => String(m).toUpperCase())
+        : ['GET', 'POST', 'PATCH', 'DELETE'],
+      description: meta.description || `Compiled route for ${fallbackBasePath}`,
+      migrationSql,
+      seedSql,
+      routeCode: codeBlock,
+    };
+  }
+
+  // Fallback: JSON payload (with optional markdown fence)
   const fenceMatch = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   if (fenceMatch) {
     text = fenceMatch[1].trim();
@@ -805,6 +932,32 @@ export function parseArtifactJson(
     seedSql: parsed.seedSql || '',
     routeCode: parsed.routeCode,
   };
+}
+
+export class CliSynthesizer implements CodeSynthesizer {
+  readonly info: LlmProviderInfo;
+
+  constructor(kind: 'claude-cli' | 'codex-cli', model?: string) {
+    this.info = {
+      kind,
+      name: kind === 'claude-cli' ? 'Claude Code CLI' : 'OpenAI Codex CLI',
+      model: model || 'default',
+    };
+  }
+
+  async synthesize(input: SynthesisInput): Promise<CompileArtifact> {
+    const prompt = buildLlmPrompt(input);
+    const bin = this.info.kind === 'claude-cli' ? 'claude' : 'codex';
+    const args =
+      this.info.kind === 'claude-cli'
+        ? ['-p', prompt, '--output-format', 'text']
+        : ['exec', prompt];
+    const { stdout } = await execFileAsync(bin, args, {
+      timeout: 90_000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+    return parseArtifactJson(stdout, input.normalized.basePath, input.normalized.resource);
+  }
 }
 
 export class LlmSynthesizer implements CodeSynthesizer {
@@ -860,14 +1013,17 @@ export class LlmSynthesizer implements CodeSynthesizer {
       const base = (this.info.baseUrl ?? 'https://api.openai.com/v1').replace(/\/+$/, '');
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
+      const payload: Record<string, unknown> = {
+        model: this.info.model,
+        temperature: 0.1,
+        max_tokens: 2048,
+        messages: [{ role: 'user', content: prompt }],
+      };
       const res = await this.fetchImpl(`${base}/chat/completions`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          model: this.info.model,
-          temperature: 0.1,
-          messages: [{ role: 'user', content: prompt }],
-        }),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(45_000),
       });
       if (!res.ok) throw new Error(`${this.info.name} API error ${res.status}: ${await res.text()}`);
       const json = (await res.json()) as {
@@ -883,7 +1039,7 @@ export class LlmSynthesizer implements CodeSynthesizer {
 async function probeJson(
   url: string,
   fetchImpl: typeof fetch,
-  timeoutMs = 350,
+  timeoutMs = 1500,
 ): Promise<unknown | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -898,14 +1054,34 @@ async function probeJson(
   }
 }
 
-function pickBestLocalModel(models: string[]): string | undefined {
-  if (models.length === 0) return undefined;
-  const preferred = ['qwen3-coder', 'qwen2.5-coder', 'qwen', 'deepseek', 'coder', 'codestral', 'llama', 'gemma'];
-  for (const needle of preferred) {
-    const hit = models.find((m) => m.toLowerCase().includes(needle));
-    if (hit) return hit;
-  }
-  return models[0];
+const EXCLUDED_MODEL_RE = /(embed|bge-|nomic|mxbai|guard|shield|rerank|whisper|tts|moderation)/i;
+
+function extractParamBillions(modelName: string): number {
+  const m = /(\d+(?:\.\d+)?)\s*b\b/i.exec(modelName);
+  return m ? Number(m[1]) : 0;
+}
+
+export function pickBestLocalModel(models: string[]): string | undefined {
+  const usable = models.filter((m) => !EXCLUDED_MODEL_RE.test(m));
+  if (usable.length === 0) return undefined;
+
+  const score = (name: string): number => {
+    const lower = name.toLowerCase();
+    let tier = 0;
+    if (lower.includes('qwen3-coder')) tier = 1000;
+    else if (lower.includes('qwen2.5-coder')) tier = 900;
+    else if (lower.includes('coder') || lower.includes('codestral')) tier = 800;
+    else if (lower.includes('deepseek')) tier = 600;
+    else if (lower.includes('qwen')) tier = 500;
+    else if (lower.includes('llama') || lower.includes('mistral')) tier = 400;
+    else tier = 200;
+    // Prefer interactive 7B-14B coder sweet spot for fast dev-server 404 latency (7B/8B fastest)
+    const b = extractParamBillions(lower);
+    const sizeBonus = b >= 6 && b <= 9 ? 40 : b > 9 && b <= 16 ? 25 : Math.min(b, 20);
+    return tier + sizeBonus;
+  };
+
+  return [...usable].sort((a, b) => score(b) - score(a))[0];
 }
 
 export interface DetectSynthesizerOptions {
@@ -928,6 +1104,10 @@ export async function detectSynthesizer(opts?: DetectSynthesizerOptions): Promis
 
   if (forced === 'heuristic') {
     return new HeuristicSynthesizer();
+  }
+
+  if (forced === 'claude-cli' || forced === 'codex-cli') {
+    return new CliSynthesizer(forced, opts?.model);
   }
 
   if (forced === 'anthropic' || (!forced && env.ANTHROPIC_API_KEY)) {
@@ -983,10 +1163,20 @@ export async function detectSynthesizer(opts?: DetectSynthesizerOptions): Promis
   }
 
   const omlxBase = (opts?.localEndpoints?.omlx ?? 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  const ollamaBase = (opts?.localEndpoints?.ollama ?? 'http://127.0.0.1:11434').replace(/\/+$/, '');
+  const lmsBase = (opts?.localEndpoints?.lmstudio ?? 'http://127.0.0.1:1234').replace(/\/+$/, '');
+  const lcppBase = (opts?.localEndpoints?.llamacpp ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
+
+  // Probe local AI servers in parallel so startup stays fast without missing warm/cold daemons
+  const [omlxRaw, ollamaRaw, lmsRaw, lcppRaw] = await Promise.all([
+    !forced || forced === 'omlx' ? probeJson(`${omlxBase}/v1/models`, fetchImpl) : Promise.resolve(null),
+    !forced || forced === 'ollama' ? probeJson(`${ollamaBase}/api/tags`, fetchImpl) : Promise.resolve(null),
+    !forced || forced === 'lmstudio' ? probeJson(`${lmsBase}/v1/models`, fetchImpl) : Promise.resolve(null),
+    !forced || forced === 'llamacpp' ? probeJson(`${lcppBase}/v1/models`, fetchImpl) : Promise.resolve(null),
+  ]);
+
   if (!forced || forced === 'omlx') {
-    const omlx = (await probeJson(`${omlxBase}/v1/models`, fetchImpl)) as {
-      data?: Array<{ id: string }>;
-    } | null;
+    const omlx = omlxRaw as { data?: Array<{ id: string }> } | null;
     const model = opts?.model || pickBestLocalModel(omlx?.data?.map((d) => d.id) ?? []);
     if (model || forced === 'omlx') {
       return new LlmSynthesizer(
@@ -1002,11 +1192,8 @@ export async function detectSynthesizer(opts?: DetectSynthesizerOptions): Promis
     }
   }
 
-  const ollamaBase = (opts?.localEndpoints?.ollama ?? 'http://127.0.0.1:11434').replace(/\/+$/, '');
   if (!forced || forced === 'ollama') {
-    const ollama = (await probeJson(`${ollamaBase}/api/tags`, fetchImpl)) as {
-      models?: Array<{ name: string }>;
-    } | null;
+    const ollama = ollamaRaw as { models?: Array<{ name: string }> } | null;
     const model = opts?.model || pickBestLocalModel(ollama?.models?.map((m) => m.name) ?? []);
     if (model || forced === 'ollama') {
       return new LlmSynthesizer(
@@ -1022,11 +1209,8 @@ export async function detectSynthesizer(opts?: DetectSynthesizerOptions): Promis
     }
   }
 
-  const lmsBase = (opts?.localEndpoints?.lmstudio ?? 'http://127.0.0.1:1234').replace(/\/+$/, '');
   if (!forced || forced === 'lmstudio') {
-    const lms = (await probeJson(`${lmsBase}/v1/models`, fetchImpl)) as {
-      data?: Array<{ id: string }>;
-    } | null;
+    const lms = lmsRaw as { data?: Array<{ id: string }> } | null;
     const model = opts?.model || pickBestLocalModel(lms?.data?.map((d) => d.id) ?? []);
     if (model || forced === 'lmstudio') {
       return new LlmSynthesizer(
@@ -1042,11 +1226,8 @@ export async function detectSynthesizer(opts?: DetectSynthesizerOptions): Promis
     }
   }
 
-  const lcppBase = (opts?.localEndpoints?.llamacpp ?? 'http://127.0.0.1:8080').replace(/\/+$/, '');
   if (!forced || forced === 'llamacpp') {
-    const lcpp = (await probeJson(`${lcppBase}/v1/models`, fetchImpl)) as {
-      data?: Array<{ id: string }>;
-    } | null;
+    const lcpp = lcppRaw as { data?: Array<{ id: string }> } | null;
     const model = opts?.model || pickBestLocalModel(lcpp?.data?.map((d) => d.id) ?? []);
     if (model || forced === 'llamacpp') {
       return new LlmSynthesizer(

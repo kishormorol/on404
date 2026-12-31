@@ -96,6 +96,8 @@ export type ProviderKind =
   | 'omlx'
   | 'lmstudio'
   | 'llamacpp'
+  | 'claude-cli'
+  | 'codex-cli'
   | 'heuristic'
   | 'custom';
 

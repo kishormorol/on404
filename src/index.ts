@@ -6,5 +6,5 @@ export { LocalObjectStorage } from './storage.ts';
 export { scanFrontendSource, findFrontendHintsForResource } from './scanner.ts';
 export { normalizeRoutePattern, shouldInterceptPath } from './pattern.ts';
 export { checkRouteCodeSafety, checkSqlSafety } from './safety.ts';
-export { detectSynthesizer, HeuristicSynthesizer, LlmSynthesizer, parseArtifactJson } from './provider.ts';
+export { detectSynthesizer, HeuristicSynthesizer, LlmSynthesizer, CliSynthesizer, parseArtifactJson, pickBestLocalModel } from './provider.ts';
 export type * from './types.ts';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectSynthesizer, LlmSynthesizer, parseArtifactJson } from '../src/provider.ts';
+import { detectSynthesizer, LlmSynthesizer, parseArtifactJson, pickBestLocalModel } from '../src/provider.ts';
 import { createOn404Server } from '../src/server.ts';
 import type { SynthesisInput } from '../src/types.ts';
 
@@ -45,13 +45,43 @@ const SAMPLE_INPUT: SynthesisInput = {
 };
 
 describe('LLM provider adapters & local auto-detection (HTTP wire contract)', () => {
-  test('parseArtifactJson extracts JSON wrapped in markdown fences and rejects missing routeCode', () => {
+  test('parseArtifactJson parses XML tag blocks, strips <think> blocks, and parses fenced JSON', () => {
     const fenced = 'Here is your route:\n```json\n' + JSON.stringify(VALID_WIDGET_ARTIFACT) + '\n```';
     const parsed = parseArtifactJson(fenced, '/api/widgets', 'widgets');
     assert.equal(parsed.tableName, 'widgets');
     assert.ok(parsed.routeCode.includes('export function register'));
 
+    const thinkingXml = `<think>Let me design the table and route carefully...</think>
+<meta>{"resource":"reports","basePath":"/api/reports","tableName":"reports","methods":["GET"],"description":"Reports summary"}</meta>
+<migration>CREATE TABLE IF NOT EXISTS reports (id INTEGER PRIMARY KEY AUTOINCREMENT, total INTEGER);</migration>
+<seed>INSERT INTO reports (total) SELECT 42 WHERE NOT EXISTS (SELECT 1 FROM reports LIMIT 1);</seed>
+<code>
+import type { Hono } from 'hono';
+import type { RouteContext } from '../runtime.ts';
+export function register(app: Hono, ctx: RouteContext): void {
+  app.get('/summary', (c) => c.json(ctx.db.query('SELECT * FROM reports')));
+}
+</code>`;
+    const xmlParsed = parseArtifactJson(thinkingXml, '/api/reports', 'reports');
+    assert.equal(xmlParsed.resource, 'reports');
+    assert.ok(xmlParsed.migrationSql.includes('CREATE TABLE'));
+    assert.ok(xmlParsed.routeCode.includes("app.get('/summary'"));
+
     assert.throws(() => parseArtifactJson('{"resource":"x"}', '/api/x', 'x'), /routeCode/);
+  });
+
+  test('pickBestLocalModel filters out embedding and guard models and prefers fast coder models', () => {
+    const picked = pickBestLocalModel([
+      'nomic-embed-text:latest',
+      'bge-m3:latest',
+      'shieldgemma:2b',
+      'llama-guard3:8b',
+      'llama3.1:8b',
+      'qwen2.5-coder:14b',
+      'qwen2.5-coder:7b',
+    ]);
+    assert.equal(picked, 'qwen2.5-coder:7b');
+    assert.equal(pickBestLocalModel(['nomic-embed-text:latest', 'bge-m3:latest', 'shieldgemma:2b']), undefined);
   });
 
   test('Anthropic Messages API adapter sends headers and parses fenced response', async () => {

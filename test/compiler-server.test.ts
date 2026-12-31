@@ -51,6 +51,27 @@ describe('on404 JIT compiler & server end-to-end', () => {
       assert.equal(res2.headers.get('X-On404-Source'), 'native');
       assert.equal(synthCalls, 1);
 
+      // 2b. Summary aggregation, status filter, and CSV export run natively
+      const sumRes = await server.app.fetch(new Request('http://test.local/api/invoices/summary'));
+      assert.equal(sumRes.status, 200);
+      assert.equal(sumRes.headers.get('X-On404-Source'), 'native');
+      const sumBody = (await sumRes.json()) as { total: number; sums: { amountCents: number }; byStatus: Record<string, number> };
+      assert.equal(sumBody.total, 6);
+      assert.ok(sumBody.sums.amountCents > 0);
+      assert.ok(sumBody.byStatus.paid >= 1);
+
+      const csvRes = await server.app.fetch(new Request('http://test.local/api/invoices?export=csv'));
+      assert.equal(csvRes.status, 200);
+      assert.ok((csvRes.headers.get('content-type') || '').includes('text/csv'));
+      const csvText = await csvRes.text();
+      assert.ok(csvText.includes('invoiceNumber'));
+      assert.ok(csvText.includes('clientName'));
+
+      const overdueRes = await server.app.fetch(new Request('http://test.local/api/invoices/overdue'));
+      assert.equal(overdueRes.status, 200);
+      const overdueRows = (await overdueRes.json()) as Array<{ status: string }>;
+      assert.ok(overdueRows.every((r) => r.status === 'overdue'));
+
       // 3. POST create + GET by id + PATCH + intentional 404 on missing id
       const postRes = await server.app.fetch(
         new Request('http://test.local/api/invoices', {

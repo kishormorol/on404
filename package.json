@@ -1,6 +1,6 @@
 {
   "name": "on404",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The zero-code dev backend that compiles real Hono + SQLite routes on every 404 — with live SSE, multipart uploads, zero-LLM hot path (<1ms), and standalone eject to Hono/FastAPI + SQLite/Postgres.",
   "type": "module",
   "license": "MIT",

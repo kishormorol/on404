@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://kishormorol.github.io/on404/"><img src="https://img.shields.io/badge/live%20site-kishormorol.github.io%2Fon404-10b981?style=flat-square" alt="Live Site" /></a>
   <a href="https://github.com/kishormorol/on404/actions/workflows/ci.yml"><img src="https://github.com/kishormorol/on404/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/kishormorol/on404/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0-f59e0b?style=flat-square" alt="Release v0.2.0" /></a>
+  <a href="https://github.com/kishormorol/on404/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-f59e0b?style=flat-square" alt="Release v0.3.0" /></a>
   <img src="https://img.shields.io/badge/node-%3E%3D22.18%20%7C%20bun-10b981?style=flat-square" alt="Node 22.18+ or Bun" />
   <img src="https://img.shields.io/badge/runtime%20deps-2%20(hono)-a855f7?style=flat-square" alt="2 runtime dependencies" />
   <img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="MIT License" />
@@ -43,8 +43,20 @@ Start an empty HTTP server with **0 routes, 0 schemas, and 0 lines of backend co
   <img src="docs/demo.gif" alt="on404 live demo — 404 compilation, 0.3ms native hits, SSE streaming, self-healing /pay, multipart uploads, Mission Control, and API Explorer" width="100%" />
 </p>
 
-> Cold `GET /api/invoices` compiles in **19ms** → reloads execute natively in **0.19–0.54ms (0 tokens)** → `POST /api/invoices/7/pay` auto-heals → `POST /api/uploads` stores binary files → live edit, lock, and inspect SQLite rows in `/_404`.  
+> Split-screen capture of `npm run demo`: `.on404/routes/invoices.ts` + `dev.db` materialize on the first `404` → reloads drop to **0.18–0.41ms native (0 tokens)** → `POST /api/invoices/7/pay` auto-heals → `/summary` & `?export=csv` → multipart uploads → `on404 eject`.  
 > Try the interactive simulator at **[kishormorol.github.io/on404](https://kishormorol.github.io/on404/)** or grab the 1280p video ([docs/demo.mp4](docs/demo.mp4)).
+
+### Verified Live Local Ollama Benchmark (`qwen2.5-coder:7b` on Apple Silicon)
+
+Run `npm run test:live` to reproduce on your own machine (0 cloud API keys):
+
+| Test Endpoint | Compiler Mode | Status | Time |
+|---|---|---:|---:|
+| `GET /api/invoices` *(Frontend X-Ray TS types)* | Local Ollama `qwen2.5-coder:7b` | `200 compiled` | `18.5s` |
+| `GET /api/invoices` *(2nd call — native hot path)* | **Native Hono + SQLite (0 LLM calls)** | `200 native` | **`0.18ms`** |
+| `GET /api/reports/summary` *(custom SQL aggregation)* | Local Ollama `qwen2.5-coder:7b` | `200 compiled` | `13.1s` |
+| `GET /api/exports?export=csv` *(custom CSV download)* | Local Ollama `qwen2.5-coder:7b` | `200 compiled` | `7.7s` |
+| `POST /api/bookmarks` *(schema inferred from body)* | Local Ollama `qwen2.5-coder:7b` | `201 compiled` | `8.5s` |
 
 ---
 
@@ -138,12 +150,15 @@ node ./bin/on404.js eject ./server --target fastapi-postgres # Python FastAPI + 
 `on404` automatically picks the best compiler available on your machine (or override with `--provider` / `--model`):
 
 1. **Cloud APIs** (when env key is set): `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`
-2. **Local AI servers** (auto-probed on localhost):
+2. **Local AI servers** (probed in parallel on localhost, automatically filtering out embedding/guard models and stripping `<think>` blocks for DeepSeek-R1 / Qwen3):
    - **oMLX** (`http://127.0.0.1:8000`)
-   - **Ollama** (`http://127.0.0.1:11434`) — automatically prefers coder models (`qwen3-coder`, `qwen2.5-coder`, `deepseek`)
+   - **Ollama** (`http://127.0.0.1:11434`) — auto-prefers fast coder models (`qwen3-coder`, `qwen2.5-coder:7b`)
    - **LM Studio** (`http://127.0.0.1:1234`)
    - **llama.cpp server** (`http://127.0.0.1:8080`)
-3. **Built-in Zero-LLM Smart Compiler (`heuristic`):** Uses Frontend X-Ray types + incoming payloads to synthesize CRUD, Auth, SSE, and Upload routes offline in milliseconds.
+3. **Existing Local Coding CLIs** (use your Claude Pro/Max or ChatGPT Plus/Pro CLI without raw API keys):
+   - `--provider claude-cli` (`claude -p`)
+   - `--provider codex-cli` (`codex exec`)
+4. **Built-in Zero-LLM Smart Compiler (`heuristic`):** Uses Frontend X-Ray types + incoming payloads to synthesize CRUD, `/summary`, `?export=csv`, `/overdue`, Auth, SSE, and Upload routes offline in milliseconds.
 
 ---
 
@@ -160,7 +175,7 @@ Options:
   --src <dir>              Frontend folder for Frontend X-Ray scanning
   --prefix <path>          API prefix to intercept (default: /api)
   --data <dir>             State directory (default: ./.on404)
-  --provider <kind>        ollama | omlx | lmstudio | llamacpp | anthropic | openai | gemini | heuristic
+  --provider <kind>        ollama | omlx | lmstudio | llamacpp | anthropic | openai | gemini | claude-cli | codex-cli | heuristic
   --model <name>           Model override
   --target <target>        hono-sqlite | hono-postgres | fastapi-sqlite | fastapi-postgres
   --no-heal                Disable dev-mode 500/subroute self-healing
@@ -175,7 +190,7 @@ Options:
 
 ```bash
 npm run typecheck    # strict tsc --noEmit
-npm test             # 24 unit, HTTP provider, SSE, upload, and 4-target eject tests
+npm test             # 25 unit, HTTP provider, SSE, upload, and 4-target eject tests
 npm run test:live    # optional live check against active Ollama / oMLX / cloud key
 ```
 
